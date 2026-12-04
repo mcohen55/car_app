@@ -212,7 +212,7 @@ function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existin
               <div key={i} className="list-item" style={{ alignItems: 'flex-start', opacity: r.problems.length || dup ? 0.6 : 1 }}>
                 <div style={{ width: 96 }} className="small dim">{r.date ? fmtDate(r.date) : '—'}<br />{r.odometer ? `${fmtMiles(r.odometer)} mi` : '—'}</div>
                 <div style={{ flex: 1 }} className="small">
-                  <div style={{ fontWeight: 600 }}>{r.itemIds.map(name).join(', ') || 'Nothing matched'}</div>
+                  <div style={{ fontWeight: 600 }}>{r.itemIds.map(name).join(', ') || 'Repair / other work'}</div>
                   {r.notes && <div className="dim">{r.notes}</div>}
                   {r.problems.length > 0 && <div style={{ color: 'var(--bad)' }}>Skipped: {r.problems.join(', ')}</div>}
                   {dup && !r.problems.length && <div className="dim">Already in your history</div>}

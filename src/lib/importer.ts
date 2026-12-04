@@ -40,10 +40,10 @@ const csvField = (v: string | number | undefined) => {
 
 // Words that identify each standard schedule item in receipts and dealer printouts.
 const KEYWORDS: Record<string, RegExp> = {
-  oil: /\boil\b.*(change|filter|service)|lube|lof\b|synthetic|engine oil/i,
+  oil: /\boil\b(?!.*(leak|level|check|pressure|seal|gasket|cooler)).*(chang|filter|service|replac)|\blof\b|lube oil filter/i,
   oilfilter: /oil filter/i,
   rotate: /rotat/i,
-  mpi: /multi.?point|inspection|mpi\b/i,
+  mpi: /multi.?point|maintenance inspection|\bmpi\b/i,
   cabin: /cabin|pollen|dust and pollen/i,
   air: /air (filter|cleaner)/i,
   plugs: /spark ?plug/i,
@@ -127,7 +127,8 @@ export function rowsFromCsv(text: string, schedule: ScheduleItem[]): ImportRow[]
     const odometer = c.odometer >= 0 ? Number((r[c.odometer] ?? '').replace(/[^\d.]/g, '')) : NaN;
     if (!odometer) problems.push('missing mileage');
     const { ids, unmatched } = matchItems(c.items >= 0 ? (r[c.items] ?? '').split(/[;|]/) : [], schedule);
-    if (!ids.length) problems.push('no recognised maintenance items');
+    // Repairs that aren't on the schedule (brakes, turbo, alignment) are still worth keeping as history.
+    if (!ids.length && !unmatched.length) problems.push('no work listed');
     const costRaw = c.cost >= 0 ? (r[c.cost] ?? '').replace(/[^\d.]/g, '') : '';
     const notes = [unmatched.length ? `Also: ${unmatched.join('; ')}` : '', c.notes >= 0 ? r[c.notes]?.trim() : '']
       .filter(Boolean)
