@@ -159,6 +159,8 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
   const tripMiles = (trips ?? []).reduce((a, t) => a + t.miles, 0);
   const overdue = due?.filter((d) => d.state === 'overdue').length ?? 0;
   const soon = due?.filter((d) => d.state === 'soon').length ?? 0;
+  const unknown = due?.filter((d) => d.state === 'unknown').length ?? 0;
+  const needsSetup = overdue + soon === 0 && unknown > 0;
   const codes = lastScan ? lastScan.stored.length + lastScan.pending.length : undefined;
 
   return (
@@ -198,8 +200,17 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
         </div>
         <Link to="/maintenance" className="card stack" style={{ textDecoration: 'none' }}>
           <span className="stat-label">Maintenance</span>
-          <span className="stat-value">{overdue + soon}<small>{overdue ? `${overdue} overdue` : 'due soon'}</small></span>
-          <span className="small faint">{due?.filter((d) => d.state === 'unknown').length ?? 0} items need a last-done date</span>
+          {needsSetup ? (
+            <>
+              <span className="stat-value">{unknown}<small>to set up</small></span>
+              <span className="small faint">Enter when each was last done to see what’s next</span>
+            </>
+          ) : (
+            <>
+              <span className="stat-value" style={overdue ? { color: 'var(--bad)' } : undefined}>{overdue + soon}<small>{overdue ? `${overdue} overdue` : 'due soon'}</small></span>
+              <span className="small faint">{unknown ? `${unknown} item${unknown === 1 ? '' : 's'} still need a last-done date` : 'Everything else is up to date'}</span>
+            </>
+          )}
         </Link>
         <Link to="/diagnostics" className="card stack" style={{ textDecoration: 'none' }}>
           <span className="stat-label">Trouble codes</span>

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Download, FileText, Hammer, History, Info, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, FileText, Hammer, History, Info, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
 import { useVehicles } from '../state/vehicle';
 import { useDueList, useEstimates, useServices } from '../state/useDue';
 import type { DueStatus } from '../lib/maintenance';
-import { DuePill, Empty, Field, Modal, fmtDate, fmtMiles } from '../components/ui';
+import { ConfirmModal, DuePill, Empty, Field, Modal, fmtDate, fmtMiles, useIsPhone } from '../components/ui';
 import { EditRecordModal, ScanModal } from '../components/ScanDocument';
 import { money } from '../lib/scan';
 
@@ -105,8 +105,10 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
     await db.vehicles.update(vehicle.id, { schedule });
     onClose();
   };
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const remove = async () => {
-    if (!item || !confirmDelete()) return;
+    if (!item) return;
+    if (!confirmRemove) return setConfirmRemove(true);
     await db.vehicles.update(vehicle.id, { schedule: vehicle.schedule.filter((i) => i.id !== item.id) });
     onClose();
   };
@@ -116,7 +118,7 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
       onClose={onClose}
       footer={
         <>
-          {item && <button className="btn danger" onClick={remove}><Trash2 size={16} />Remove</button>}
+          {item && <button className="btn danger" onClick={remove}><Trash2 size={16} />{confirmRemove ? 'Tap again to remove' : 'Remove'}</button>}
           <span className="spacer" />
           <button className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary" disabled={!f.name || (!f.miles && !f.months)} onClick={save}>Save</button>
@@ -133,8 +135,6 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
   );
 }
 
-// Only used for destructive actions; keeps the flow simple without a custom dialog.
-const confirmDelete = () => window.confirm('Remove this? This cannot be undone.');
 
 function DueRow({ d, onDone, onEdit }: { d: DueStatus; onDone: () => void; onEdit: () => void }) {
   const barClass = d.state === 'overdue' ? 'bad' : d.state === 'soon' ? 'warn' : '';
@@ -230,7 +230,7 @@ function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existin
 }
 
 /** A service or estimate, with its line items when it came from a scan. */
-function RecordRow({ r, vehicle, estimate, onEdit, onDone }: { r: ServiceRecord; vehicle: Vehicle; estimate?: boolean; onEdit: () => void; onDone?: () => void }) {
+function RecordRow({ r, vehicle, estimate, onEdit, onDone, onDelete }: { r: ServiceRecord; vehicle: Vehicle; estimate?: boolean; onEdit: () => void; onDone?: () => void; onDelete: () => void }) {
   const names = r.itemIds.map((id) => vehicle.schedule.find((i) => i.id === id)?.name ?? id).join(', ');
   const title = names || r.summary || 'Repair / other work';
   const lines = r.lineItems ?? [];
@@ -270,7 +270,7 @@ function RecordRow({ r, vehicle, estimate, onEdit, onDone }: { r: ServiceRecord;
       </div>
       <div className="row due-actions">
         <button className="btn ghost sm" aria-label="Edit" onClick={onEdit}><Pencil size={15} /></button>
-        <button className="btn ghost sm" aria-label="Delete" onClick={() => confirmDelete() && db.services.delete(r.id)}><Trash2 size={15} /></button>
+        <button className="btn ghost sm" aria-label="Delete" onClick={onDelete}><Trash2 size={15} /></button>
         {onDone && <button className="btn sm" onClick={onDone} title="The work was done: move it to service history"><Check size={15} />Mark done</button>}
       </div>
     </div>
@@ -296,6 +296,9 @@ export default function MaintenancePage() {
   const [log, setLog] = useState<{ preselect?: string[] } | null>(null);
   const [edit, setEdit] = useState<{ item?: ScheduleItem } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [more, setMore] = useState(false);
+  const [deleting, setDeleting] = useState<ServiceRecord | null>(null);
+  const phone = useIsPhone();
 
   if (!active)
     return (
@@ -313,8 +316,14 @@ export default function MaintenancePage() {
           <p className="dim">At {fmtMiles(active.odometer)} miles · {template?.label ?? 'Custom schedule'}</p>
         </div>
         <div className="row wrap">
-          <button className="btn" onClick={() => setScanning(true)}><ScanLine size={16} />Scan bill or estimate</button>
-          <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
+          {phone ? (
+            <button className="btn" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} />More</button>
+          ) : (
+            <>
+              <button className="btn" onClick={() => setScanning(true)}><ScanLine size={16} />Scan bill or estimate</button>
+              <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
+            </>
+          )}
           <button className="btn primary" onClick={() => setLog({})}><Wrench size={16} />Log service</button>
         </div>
       </div>
@@ -348,7 +357,7 @@ export default function MaintenancePage() {
           </div>
           <div className="list">
             {estimates.map((e) => (
-              <RecordRow key={e.id} r={e} vehicle={active} estimate onEdit={() => setEditing({ record: e })} onDone={() => setEditing({ record: e, markDone: true })} />
+              <RecordRow key={e.id} r={e} vehicle={active} estimate onEdit={() => setEditing({ record: e })} onDone={() => setEditing({ record: e, markDone: true })} onDelete={() => setDeleting(e)} />
             ))}
           </div>
         </div>
@@ -365,7 +374,7 @@ export default function MaintenancePage() {
         {services?.length ? (
           <div className="list">
             {services.map((s) => (
-              <RecordRow key={s.id} r={s} vehicle={active} onEdit={() => setEditing({ record: s })} />
+              <RecordRow key={s.id} r={s} vehicle={active} onEdit={() => setEditing({ record: s })} onDelete={() => setDeleting(s)} />
             ))}
           </div>
         ) : (
@@ -377,6 +386,21 @@ export default function MaintenancePage() {
       {scanning && vehicles && <ScanModal vehicle={active} vehicles={vehicles} onClose={() => setScanning(false)} />}
       {editing && vehicles && <EditRecordModal record={editing.record} markDone={editing.markDone} vehicles={vehicles} onClose={() => setEditing(null)} />}
       {importing && <ImportModal vehicle={active} existing={services ?? []} onClose={() => setImporting(false)} />}
+      {more && (
+        <Modal title="More" onClose={() => setMore(false)}>
+          <button className="btn lg" onClick={() => { setMore(false); setScanning(true); }}><ScanLine size={18} />Scan bill or estimate</button>
+          <button className="btn lg" onClick={() => { setMore(false); setEdit({}); }}><Plus size={18} />Add maintenance item</button>
+        </Modal>
+      )}
+      {deleting && (
+        <ConfirmModal
+          title={deleting.status === 'estimate' ? 'Delete this estimate?' : 'Delete this service record?'}
+          body={`${fmtDate(deleting.date)}${deleting.odometer ? ` at ${fmtMiles(deleting.odometer)} mi` : ''}. This can’t be undone.`}
+          confirmLabel="Delete"
+          onConfirm={() => db.services.delete(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {edit && <EditItemModal vehicle={active} item={edit.item} onClose={() => setEdit(null)} />}
     </>
   );
