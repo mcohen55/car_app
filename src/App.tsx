@@ -19,12 +19,13 @@ import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
 import ManualPage from './pages/Manual';
 import { GuideStart, GuideView, GuidesHome } from './pages/Guides';
+import { AnswerView, AskPage } from './pages/Ask';
 
 /** Three tabs. Each owns the pages under it, so the right tab stays lit. */
 const NAV = [
   { to: '/', label: 'Garage', icon: Car, owns: ['/', '/car', '/maintenance'] },
   { to: '/dashboard', label: 'Drive', icon: GaugeIcon, owns: ['/dashboard'] },
-  { to: '/fix', label: 'Fix', icon: Wrench, owns: ['/fix', '/diagnostics', '/manual'] },
+  { to: '/fix', label: 'Fix', icon: Wrench, owns: ['/fix', '/ask', '/diagnostics', '/manual'] },
 ];
 
 function useTab() {
@@ -189,6 +190,8 @@ function Shell() {
             <Route path="/fix" element={<GuidesHome />} />
             <Route path="/fix/new" element={<GuideStart />} />
             <Route path="/fix/:id" element={<GuideView />} />
+            <Route path="/ask" element={<AskPage />} />
+            <Route path="/ask/:id" element={<AnswerView />} />
           </Routes>
         </main>
       </div>

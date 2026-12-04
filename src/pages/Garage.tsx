@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronRight, Fuel, Pencil } from 'lucide-react';
+import { ChevronRight, Fuel, MessageCircleQuestion, Pencil } from 'lucide-react';
+import './ask.css';
 import { db, today, type Vehicle } from '../db';
 import { templateFor } from '../data/schedules';
 import { fuelEconomy } from '../lib/maintenance';
@@ -251,6 +252,8 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
           <span className="tile-value row" style={{ gap: 8 }}>{codes === undefined ? 'Scan' : <><i className={`status-dot ${codes ? 'overdue' : 'ok'}`} />{codes || 'None'}</>}</span>
         </Link>
       </div>
+
+      <Link to="/ask" className="ask-cta"><MessageCircleQuestion size={18} />Ask about your {vehicle.nickname || vehicle.model}</Link>
 
       <div className="grid grid-2">
         <section className="section">

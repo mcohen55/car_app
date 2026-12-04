@@ -134,6 +134,18 @@ export interface SavedGuide extends Synced {
   done: number[];
 }
 
+/** A question asked about one car, and the answer that came back. */
+export interface SavedAnswer extends Synced {
+  id: number;
+  vehicleId: number;
+  question: string;
+  answer: import('./lib/ask').Answer;
+  usage?: import('./lib/ask').AskUsage;
+  /** Which manual (by uid) each cited page came from, so the page and its picture can open. */
+  manualFor?: Record<number, string>;
+  createdAt: string;
+}
+
 export const db = new Dexie('garage') as Dexie & {
   vehicles: EntityTable<Vehicle, 'id'>;
   services: EntityTable<ServiceRecord, 'id'>;
@@ -143,6 +155,7 @@ export const db = new Dexie('garage') as Dexie & {
   manuals: EntityTable<Manual, 'id'>;
   manualPages: EntityTable<ManualPage, 'id'>;
   guides: EntityTable<SavedGuide, 'id'>;
+  answers: EntityTable<SavedAnswer, 'id'>;
   tombstones: EntityTable<Tombstone, 'key'>;
   meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
@@ -155,7 +168,7 @@ export interface Tombstone {
   at: string;
 }
 
-export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages', 'guides'] as const;
+export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages', 'guides', 'answers'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
 /** A stable id from a row's natural key, so the same car or record added on two devices before sync merges into one. */
@@ -188,6 +201,8 @@ export function naturalKey(kind: SyncKind, row: Record<string, unknown>, parentU
       return `${parentUid}|${row.page}`;
     case 'guides':
       return `${parentUid}|${row.topicKey}`;
+    case 'answers':
+      return `${parentUid}|${row.createdAt}`;
   }
 }
 
@@ -252,6 +267,7 @@ db.version(2)
   });
 
 db.version(3).stores({ guides: '++id, vehicleId, topicKey, createdAt, uid, dirty' });
+db.version(4).stores({ answers: '++id, vehicleId, createdAt, uid, dirty' });
 
 export const today = () => new Date().toISOString().slice(0, 10);
 

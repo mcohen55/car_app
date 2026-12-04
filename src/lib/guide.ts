@@ -116,13 +116,18 @@ export interface Excerpt {
  * plus the page after each of the two best hits, since procedures often run onto the next page.
  */
 export async function findExcerpts(vehicle: Vehicle, topic: GuideTopic, max = 10): Promise<Excerpt[]> {
+  return findPages(vehicle, searchQueries(topic, vehicle), max);
+}
+
+/** The manual pages for this car that best match any of these searches (the first search counts most). */
+export async function findPages(vehicle: Vehicle, queries: string[], max = 10, chars = 4000): Promise<Excerpt[]> {
   const manuals = (await db.manuals.toArray()).filter((m) => m.indexed && (m.vehicleId === vehicle.id || m.id === vehicle.manualId));
   const picked: (SearchHit & { manualId: number; manual: string })[] = [];
   for (const m of manuals) {
     const pages = await db.manualPages.where('manualId').equals(m.id).toArray();
     const byPage = new Map(pages.map((p) => [p.page, p]));
     const best = new Map<number, SearchHit>();
-    searchQueries(topic, vehicle).forEach((q, i) => {
+    queries.forEach((q, i) => {
       for (const h of rankPages(pages, q, 6)) {
         const score = h.score * (i === 0 ? 1.3 : 1);
         if ((best.get(h.page)?.score ?? 0) < score) best.set(h.page, { ...h, score });
@@ -136,7 +141,7 @@ export async function findExcerpts(vehicle: Vehicle, topic: GuideTopic, max = 10
   const out: Excerpt[] = [];
   for (const h of top) {
     const p = await db.manualPages.where('[manualId+page]').equals([h.manualId, h.page]).first();
-    if (p?.text && p.text.length > 40) out.push({ page: h.page, label: h.label, manual: h.manual, manualId: h.manualId, text: p.text.slice(0, 4000) });
+    if (p?.text && p.text.length > 40) out.push({ page: h.page, label: h.label, manual: h.manual, manualId: h.manualId, text: p.text.slice(0, chars) });
   }
   return out.sort((a, b) => a.page - b.page);
 }
