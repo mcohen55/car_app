@@ -9,6 +9,7 @@ import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles, vehicleTitle } from './state/vehicle';
 import GaragePage from './pages/Garage';
+import { Brand } from './components/Brand';
 import DashboardPage from './pages/Dashboard';
 import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
@@ -156,12 +157,7 @@ function Shell() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">
-            <Wrench size={17} strokeWidth={2.6} />
-          </div>
-          Garage
-        </div>
+        <Brand />
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="nav-link">
             <Icon size={18} />

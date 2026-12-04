@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { CloudCog, Wrench } from 'lucide-react';
+import { CloudCog } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Field } from '../components/ui';
+import { Brand } from '../components/Brand';
 
 type Mode = 'signin' | 'signup' | 'reset';
 
@@ -56,10 +57,7 @@ export default function SignInPage() {
   return (
     <div className="auth-wrap">
       <form className="card auth-card stack" onSubmit={submit}>
-        <div className="brand" style={{ padding: 0 }}>
-          <div className="brand-mark"><Wrench size={17} strokeWidth={2.6} /></div>
-          Garage
-        </div>
+        <div className="auth-brand"><Brand size={44} /></div>
         <div>
           <h1 style={{ fontSize: 24 }}>{title}</h1>
           <p className="dim small" style={{ marginTop: 6 }}>
