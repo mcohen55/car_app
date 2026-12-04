@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- **Manual pictures send themselves**: open the app once on the computer that has your manual PDFs and every page's picture is sent to your account in the background, no button needed.
+
 ## 1.2.0 (December 4, 2026)
 
 - **Manual pictures on every device**: on the computer that has the manual PDF, open Manual and choose **Send pictures**. Every page's picture, diagrams included, then shows on your phone and other devices, with the text a tap away.
