@@ -40,8 +40,8 @@ const csvField = (v: string | number | undefined) => {
 
 // Words that identify each standard schedule item in receipts and dealer printouts.
 const KEYWORDS: Record<string, RegExp> = {
-  oil: /\boil\b(?!.*(leak|level|check|pressure|seal|gasket|cooler)).*(chang|filter|service|replac)|\blof\b|lube oil filter/i,
-  oilfilter: /oil filter/i,
+  oil: /\boil\b(?!.*(leak|level|check|pressure|seal|gasket|cooler|pan|plug|drain))(?!\s+filter\b(?!\s+chang)).*(chang|filter|service|replac)|\blof\b|lube oil filter/i,
+  oilfilter: /oil (and |& |\+ )?(oil )?filter/i,
   rotate: /rotat/i,
   mpi: /multi.?point|maintenance inspection|\bmpi\b/i,
   cabin: /cabin|pollen|dust and pollen/i,
@@ -72,8 +72,9 @@ export function matchItems(descriptions: string[], schedule: ScheduleItem[]): { 
         // Replacing a belt is not an inspection-only record, and vice versa.
         if (item.id === 'beltinspect' && !/inspect/i.test(raw)) continue;
         if (item.id === 'belt' && /inspect/i.test(raw) && schedule.some((i) => i.id === 'beltinspect')) continue;
-        // On Honda schedules, "oil filter" belongs to the B service item, plain oil to A.
+        // On Honda schedules an oil-and-filter change is the B item, which includes the oil (A).
         if (item.id === 'oil' && /filter/i.test(raw) && schedule.some((i) => i.id === 'oilfilter')) continue;
+        if (item.id === 'oilfilter' && schedule.some((i) => i.id === 'oil')) ids.add('oil');
         ids.add(item.id);
         hit = true;
       }

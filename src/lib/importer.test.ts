@@ -28,8 +28,14 @@ describe('matching receipt lines to schedule items', () => {
     expect(matchItems(['Replace serpentine belt'], ford).ids).toEqual(['belt']);
     expect(matchItems(['Inspect drive belt'], ford).ids).toEqual(['beltinspect']);
   });
-  it('maps oil + filter to the Honda B item', () => {
-    expect(matchItems(['Oil and oil filter change'], honda).ids).toEqual(['oilfilter']);
+  it('maps oil + filter to the Honda B item, which also counts as the oil change', () => {
+    expect(matchItems(['Oil and oil filter change'], honda).ids.sort()).toEqual(['oil', 'oilfilter']);
+    expect(matchItems(['Oil and filter changed'], honda).ids.sort()).toEqual(['oil', 'oilfilter']);
+    expect(matchItems(['Oil and filter changed'], ford).ids).toEqual(['oil']);
+  });
+  it('does not count an oil pan drain plug as an oil change', () => {
+    expect(matchItems(['Oil pan drain plug replaced'], honda).ids).toEqual([]);
+    expect(matchItems(['Oil pan drain plug replaced'], ford).ids).toEqual([]);
   });
 });
 
