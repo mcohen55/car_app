@@ -13,7 +13,7 @@ const docs = new Map<number, ReturnType<typeof openLargePdf>>();
 const urls = new Map<string, Promise<string | null>>();
 
 /** Draw one PDF page as a JPEG about `width` pixels wide. */
-export async function renderPage(manual: Manual, page: number, width = 1400): Promise<Blob> {
+export async function renderPage(manual: Manual, page: number, width = 1400, quality = 0.82): Promise<Blob> {
   if (!manual.file) throw new Error('This device does not have the PDF.');
   let task = docs.get(manual.id);
   if (!task) docs.set(manual.id, (task = openLargePdf(manual.file)));
@@ -29,7 +29,7 @@ export async function renderPage(manual: Manual, page: number, width = 1400): Pr
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await p.render({ canvasContext: ctx, viewport, canvas }).promise;
   p.cleanup();
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the page'))), 'image/jpeg', 0.82));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the page'))), 'image/jpeg', quality));
 }
 
 async function userId() {
@@ -48,8 +48,11 @@ export function pageImageUrl(manual: Manual, page: number): Promise<string | nul
       const uid = await userId();
       if (uid && manual.uid) {
         const path = pagePath(uid, manual.uid, page);
-        const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24);
-        if (data?.signedUrl) return data.signedUrl;
+        // The same PDF may have been added twice; its pictures can sit under either copy.
+        for (const m of [manual.uid, ...(await twinUids(manual))]) {
+          const { data } = await supabase.storage.from(BUCKET).createSignedUrl(pagePath(uid, m, page), 60 * 60 * 24);
+          if (data?.signedUrl) return data.signedUrl;
+        }
         if (manual.file) {
           const blob = await renderPage(manual, page);
           await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: true }).catch(() => undefined);
@@ -63,6 +66,117 @@ export function pageImageUrl(manual: Manual, page: number): Promise<string | nul
     void hit.then((u) => u === null && urls.delete(key)); // try again next time
   }
   return hit;
+}
+
+/** Other copies of the same manual (same name and page count) in this account. */
+async function twinUids(manual: Manual): Promise<string[]> {
+  const all = await db.manuals.toArray();
+  return all.filter((m) => m.uid && m.uid !== manual.uid && m.name === manual.name && m.pageCount === manual.pageCount).map((m) => m.uid!);
+}
+
+// ---------- sending every page picture, so other devices can show them ----------
+
+/** Smaller than guide pictures so a whole service manual fits the free storage plan (1 GB). */
+const BULK_WIDTH = 1000;
+const BULK_QUALITY = 0.6;
+/** Stop before the account's storage gets close to the free plan's 1 GB. */
+export const STORAGE_BUDGET = 850 * 1024 * 1024;
+
+export interface SendProgress {
+  manualId: number;
+  done: number;
+  total: number;
+  running: boolean;
+  error?: string;
+}
+let progress = new Map<number, SendProgress>();
+const progressListeners = new Set<() => void>();
+const emit = (p: SendProgress) => {
+  progress = new Map(progress).set(p.manualId, p);
+  progressListeners.forEach((l) => l());
+};
+export const sendProgress = {
+  get: () => progress,
+  subscribe: (l: () => void) => {
+    progressListeners.add(l);
+    return () => progressListeners.delete(l);
+  },
+};
+
+/** Page numbers already in storage for a manual, and the bytes they use. */
+async function stored(uid: string, manualUid: string): Promise<{ pages: Set<number>; bytes: number }> {
+  const pages = new Set<number>();
+  let bytes = 0;
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(`${uid}/${manualUid}`, { limit: 1000, offset });
+    if (error) throw error;
+    for (const f of data ?? []) {
+      const n = parseInt(f.name, 10);
+      if (n > 0) pages.add(n);
+      bytes += Number((f.metadata as { size?: number } | null)?.size ?? 0);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return { pages, bytes };
+}
+
+/** Bytes used by every manual's pictures in this account. */
+async function storedBytes(uid: string): Promise<number> {
+  const { data } = await supabase.storage.from(BUCKET).list(uid, { limit: 1000 });
+  let total = 0;
+  for (const folder of data ?? []) total += (await stored(uid, folder.name)).bytes;
+  return total;
+}
+
+/** How many pages of a manual already have a picture in the account. */
+export async function countSent(manual: Manual): Promise<number> {
+  const uid = await userId();
+  if (!uid || !manual.uid) return 0;
+  return (await stored(uid, manual.uid)).pages.size;
+}
+
+const stopRequested = new Set<number>();
+export const stopSending = (manualId: number) => stopRequested.add(manualId);
+
+/**
+ * Draw every page of a manual and save the pictures to the account, skipping pages already there.
+ * Runs on the device that has the PDF; safe to stop and start again.
+ */
+export async function sendAllPages(manual: Manual): Promise<void> {
+  if (progress.get(manual.id)?.running) return;
+  const total = manual.pageCount;
+  const report = (done: number, extra: Partial<SendProgress> = {}) => emit({ manualId: manual.id, done, total, running: true, ...extra });
+  stopRequested.delete(manual.id);
+  try {
+    const uid = await userId();
+    if (!uid || !manual.uid) throw new Error('Sign in first.');
+    if (!manual.file) throw new Error('This device does not have the PDF.');
+    const { pages } = await stored(uid, manual.uid);
+    let bytes = await storedBytes(uid);
+    let done = pages.size;
+    report(done);
+    let upload: Promise<void> = Promise.resolve();
+    for (let p = 1; p <= total; p++) {
+      if (pages.has(p)) continue;
+      if (stopRequested.has(manual.id)) break;
+      if (bytes > STORAGE_BUDGET) throw new Error('Your free storage is nearly full, so the rest of the pictures were not sent.');
+      const blob = await renderPage(manual, p, BULK_WIDTH, BULK_QUALITY);
+      await upload; // one upload at a time, while the next page is drawn
+      const page = p;
+      upload = supabase.storage
+        .from(BUCKET)
+        .upload(pagePath(uid, manual.uid, page), blob, { contentType: 'image/jpeg', upsert: true })
+        .then(({ error }) => {
+          if (error) throw error;
+          bytes += blob.size;
+          report(++done);
+        });
+    }
+    await upload;
+    emit({ manualId: manual.id, done, total, running: false });
+  } catch (e) {
+    emit({ manualId: manual.id, done: progress.get(manual.id)?.done ?? 0, total, running: false, error: e instanceof Error ? e.message : String(e) });
+  }
 }
 
 /** Make pictures of a guide's manual pages now, while the PDF is here, so the phone has them later. */
