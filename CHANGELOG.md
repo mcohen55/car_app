@@ -7,7 +7,15 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
-- WrenchBuddy now has version numbers. Tap Account to see which version you're on and what's new.
+## 1.1.0 (December 4, 2026)
+
+- **New clean look**: a light, simpler design with less text on every screen.
+- **Your garage is the home screen**: your cars are drawn in their own paint color. Tap one to pick it, then open it.
+- **Paint color**: choose your car's factory color when you add or edit a car.
+- **Three tabs**: Garage (with Service inside it), Drive, and Fix. Fix now searches your guides, manual pages and trouble codes in one place.
+- **Service history on the car page**: your last 3 jobs show under Up next, with See all for the full list.
+- **Your own car picture**: under Edit, upload a picture of your car and it replaces the drawing. A plain background around the car is removed.
+
 
 ## 1.0.0 (December 4, 2026)
 
@@ -19,7 +27,8 @@ The first official release.
 - **Diagnostics**: read and clear trouble codes, explained in plain English and linked to your manual.
 - **Manual**: add your owner's or service manual as a PDF and search every page.
 - **Fix it**: step-by-step DIY repair guides with a difficulty rating, time, tools, parts and safety notes, plus pictures of the manual pages they use and the how-to video.
-- **Scan a bill**: take a photo or pick a PDF of a mechanic's bill or estimate and it's added to your history.
+- **Scan a bill**: take a photo or pick a PDF of a mechanic's bill or estimate and it's added to your history. **Import** takes a bill, an estimate or a spreadsheet.
 - **Import and export** your service history as a spreadsheet (CSV).
 - **Sign in** to keep everything in sync between your phone and your computer.
 - New name and logo: **WrenchBuddy**. Tap the logo to go back to your Garage.
+- Version numbers and this **What's new** list, under Account.

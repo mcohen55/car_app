@@ -14,6 +14,8 @@ import {
   type DiyRating, type Excerpt, type Guide, type GuideSource,
 } from '../lib/guide';
 import { pageImageUrl, preparePageImages, youtubeId } from '../lib/pageImages';
+import { searchManual, type SearchHit } from '../lib/manual';
+import { DTC_LIBRARY } from '../data/dtcCodes';
 import type { Manual } from '../db';
 import './guides.css';
 
@@ -122,71 +124,145 @@ function List({ items }: { items: string[] }) {
 
 // ---------- home: ask + saved guides ----------
 
+const SEV_DOT: Record<string, string> = { high: 'overdue', medium: 'soon', low: 'info', unknown: '' };
+
+function codeMatches(q: string): { code: string; title: string; severity: string }[] {
+  const t = q.trim().toUpperCase();
+  if (!t) return [];
+  const words = t.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const out: { code: string; title: string; severity: string }[] = [];
+  for (const [code, info] of Object.entries(DTC_LIBRARY)) {
+    const title = info.title.toLowerCase();
+    if (code.startsWith(t) || (words.length && words.every((w) => title.includes(w)))) out.push({ code, title: info.title, severity: info.severity });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+/** One search for everything: saved guides, manual pages and trouble codes. */
 export function GuidesHome() {
-  const { active } = useVehicles();
+  const { vehicles, active } = useVehicles();
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const due = useDueList(active);
   const lastScan = useLiveQuery(async () => (active ? (await db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date'))[0] : undefined), [active?.id]);
   const guides = useLiveQuery(() => (active ? db.guides.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
+  const manual = useLiveQuery(() => (active?.manualId ? db.manuals.get(active.manualId) : undefined), [active?.manualId]);
+  const [pages, setPages] = useState<SearchHit[]>([]);
 
-  if (!active) return <div className="card"><Empty icon={<Hammer size={22} />} title="Add a vehicle first"><Link to="/" className="btn primary">Go to Garage</Link></Empty></div>;
+  const query = q.trim();
+  useEffect(() => {
+    if (!manual?.indexed || query.length < 2) return setPages([]);
+    let live = true;
+    const t = setTimeout(() => void searchManual(manual.id, query, 4).then((h) => live && setPages(h)), 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [manual?.id, manual?.indexed, query]);
+
+  if (vehicles === undefined) return null;
+  if (!active) return <Navigate to="/" replace />;
 
   const codes = lastScan && !lastScan.cleared ? [...new Set([...lastScan.stored, ...lastScan.pending])] : [];
-  const dueSoon = (due ?? []).filter((d) => d.state === 'overdue' || d.state === 'soon').slice(0, 4);
+  const dueSoon = (due ?? []).filter((d) => d.state === 'overdue' || d.state === 'soon').slice(0, 3);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const guideHits = query ? (guides ?? []).filter((g) => words.every((w) => `${g.guide.title} ${g.topic.code ?? ''} ${g.topic.text}`.toLowerCase().includes(w))) : guides ?? [];
+  const codeHits = codeMatches(query);
   const go = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (q.trim()) nav(`/fix/new?q=${encodeURIComponent(q.trim())}`);
+    if (query) nav(`/fix/new?q=${encodeURIComponent(query)}`);
   };
+  const guideRow = (g: SavedGuide) => (
+    <Link key={g.id} to={`/fix/${g.id}`} className="group-row">
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block' }}>{g.guide.title}</span>
+        <span className="row-sub">{RATING[g.guide.rating].short} · {fmtMinutes(g.guide.time_minutes_low, g.guide.time_minutes_high)}</span>
+      </span>
+      {g.done.length > 0 && <span className="dim small">{g.done.length} of {g.guide.steps.length}</span>}
+      <ChevronRight size={16} className="chev" />
+    </Link>
+  );
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Fix it yourself</h1>
-          <p className="dim">Step-by-step repair guides for your {vehicleTitle(active)}, written from your manual and trusted online sources, with an honest rating of how DIY-friendly each job is.</p>
-        </div>
-      </div>
-
-      <form className="card ask" onSubmit={go}>
-        <label className="stat-label" htmlFor="ask">What needs fixing?</label>
-        <div className="row ask-row">
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={18} className="faint" style={{ position: 'absolute', left: 14, top: 15 }} />
-            <input id="ask" className="input ask-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Squeaky brakes when stopping, replace the cabin air filter…" maxLength={300} />
-          </div>
-          <button className="btn primary lg" disabled={!q.trim()}><Sparkles size={17} />Get a guide</button>
-        </div>
-        {(codes.length > 0 || dueSoon.length > 0) && (
-          <div className="stack" style={{ gap: 8, marginTop: 14 }}>
-            <span className="small dim">Or start from:</span>
-            <div className="row wrap" style={{ gap: 8 }}>
-              {codes.map((c) => <Link key={c} className="chip-link mono" to={`/fix/new?code=${c}`}>{c}</Link>)}
-              {dueSoon.map((d) => <Link key={d.item.id} className="chip-link" to={`/fix/new?item=${d.item.id}`}>{d.item.name}</Link>)}
-            </div>
-          </div>
-        )}
+      <h1>Fix</h1>
+      <form onSubmit={go} className="search-field">
+        <Search size={18} />
+        <input aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Problem, code or part" maxLength={300} />
       </form>
 
-      <div className="card">
-        <div className="card-head"><h2>Your guides</h2>{!!guides?.length && <span className="small faint">{guides.length} saved</span>}</div>
-        {!guides?.length ? (
-          <p className="small dim">Guides you create are saved here and on every device you sign in on. Opening a saved guide is free.</p>
-        ) : (
-          <div className="list">
-            {guides.map((g) => (
-              <Link key={g.id} to={`/fix/${g.id}`} className="list-item guide-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 650 }}>{g.guide.title}</div>
-                  <div className="small dim">{g.topic.code ? `${g.topic.code} · ` : ''}{fmtMinutes(g.guide.time_minutes_low, g.guide.time_minutes_high)} · {fmtDate(g.createdAt)}{g.done.length ? ` · ${g.done.length} of ${g.guide.steps.length} steps done` : ''}</div>
-                </div>
-                <RatingPill rating={g.guide.rating} />
-                <ChevronRight size={18} className="faint" />
-              </Link>
-            ))}
+      {query ? (
+        <>
+          {guideHits.length > 0 && <section className="section"><div className="group-title">Guides</div><div className="group">{guideHits.slice(0, 5).map(guideRow)}</div></section>}
+          {pages.length > 0 && (
+            <section className="section">
+              <div className="group-title">Manual</div>
+              <div className="group">
+                {pages.map((h) => (
+                  <Link key={h.page} to={`/manual?page=${h.page}`} className="group-row">
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block' }}>{h.title || `Page ${h.label ?? h.page}`}</span>
+                      <span className="row-sub one-line">{h.snippet}</span>
+                    </span>
+                    <span className="dim small">p. {h.label ?? h.page}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          {codeHits.length > 0 && (
+            <section className="section">
+              <div className="group-title">Codes</div>
+              <div className="group">
+                {codeHits.map((c) => (
+                  <Link key={c.code} to={`/fix/new?code=${c.code}`} className="group-row">
+                    <i className={`status-dot ${SEV_DOT[c.severity]}`} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block' }}>{c.title}</span>
+                      <span className="row-sub mono">{c.code}</span>
+                    </span>
+                    <ChevronRight size={16} className="chev" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          <button className="btn lg new-guide" onClick={() => go()}><Sparkles size={18} />New guide for “{query}”</button>
+        </>
+      ) : (
+        <>
+          {(codes.length > 0 || dueSoon.length > 0) && (
+            <section className="section">
+              <div className="group-title">{codes.length ? 'Check engine' : 'Due soon'}</div>
+              <div className="group">
+                {codes.map((c) => (
+                  <Link key={c} to={`/fix/new?code=${c}`} className="group-row">
+                    <i className={`status-dot ${SEV_DOT[DTC_LIBRARY[c]?.severity ?? 'unknown']}`} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block' }}>{DTC_LIBRARY[c]?.title ?? 'Trouble code'}</span>
+                      <span className="row-sub mono">{c}</span>
+                    </span>
+                    <ChevronRight size={16} className="chev" />
+                  </Link>
+                ))}
+                {dueSoon.map((d) => (
+                  <Link key={d.item.id} to={`/fix/new?item=${d.item.id}`} className="group-row">
+                    <i className={`status-dot ${d.state}`} />
+                    <span style={{ flex: 1 }}>{d.item.name}</span>
+                    <ChevronRight size={16} className="chev" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          {guideHits.length > 0 && <section className="section"><div className="group-title">Guides</div><div className="group">{guideHits.map(guideRow)}</div></section>}
+          <div className="group">
+            <Link to="/diagnostics" className="group-row"><span style={{ flex: 1 }}>Trouble codes</span><ChevronRight size={16} className="chev" /></Link>
+            <Link to="/manual" className="group-row"><span style={{ flex: 1 }}>Manual</span>{manual && <span className="dim small">{manual.pageCount} pages</span>}<ChevronRight size={16} className="chev" /></Link>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 }

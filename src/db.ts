@@ -18,6 +18,10 @@ export interface Vehicle extends Synced {
   model: string;
   trim?: string;
   engine?: string;
+  /** Paint color name, e.g. "Blue Jeans". Used to draw the car. */
+  paint?: string;
+  /** The owner's own picture of the car (data URL, background trimmed). Shown instead of the drawing. */
+  picture?: string;
   vin?: string;
   odometer: number;
   odometerUpdatedAt: string;

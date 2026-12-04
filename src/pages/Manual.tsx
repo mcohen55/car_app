@@ -32,10 +32,7 @@ function Uploader({ vehicle }: { vehicle: Vehicle }) {
   };
   return (
     <div className="card">
-      <Empty icon={<FileUp size={22} />} title={`Add the service manual for your ${vehicleTitle(vehicle)}`}>
-        <p className="small dim" style={{ maxWidth: 460 }}>
-          Choose a PDF of the factory service manual or owner’s manual. It stays on this device. The app reads every page so you can search it and jump from a trouble code straight to the repair section.
-        </p>
+      <Empty icon={<FileUp size={22} />} title={`Add the ${vehicleTitle(vehicle)} manual`}>
         {progress ? (
           <div className="stack" style={{ width: 'min(360px, 100%)' }}>
             <div className="bar"><i style={{ width: progress.total ? `${(progress.done / progress.total) * 100}%` : '4%' }} /></div>
@@ -144,8 +141,8 @@ export default function ManualPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Service manual</h1>
-          <p className="dim">{manual ? `${manual.name} · ${manual.pageCount} pages` : 'Search your own manual like a search engine.'}</p>
+          <h1>Manual</h1>
+          {manual && <p className="dim">{manual.pageCount} pages</p>}
         </div>
         {manual && <button className="btn ghost" onClick={remove}><Trash2 size={16} />Remove</button>}
       </div>
@@ -164,7 +161,7 @@ export default function ManualPage() {
           >
             <div style={{ position: 'relative', flex: 1 }}>
               <Search size={16} className="faint" style={{ position: 'absolute', left: 12, top: 12 }} />
-              <input className="input" style={{ paddingLeft: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “thermostat replacement”, “spark plug torque” or a page like 19-14" autoFocus />
+              <input className="input" style={{ paddingLeft: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the manual" autoFocus />
             </div>
             <button className="btn primary" type="submit">Search</button>
           </form>
@@ -194,7 +191,6 @@ export default function ManualPage() {
           ) : (
             <p className="dim">No pages matched. Try fewer or different words.</p>
           ))}
-          <p className="small faint">Coming next: short step-by-step repair guides written from the matching pages, with the page numbers cited.</p>
         </>
       )}
       {manual && open && <Viewer manual={manual} page={open} onClose={() => setOpen(undefined)} />}
