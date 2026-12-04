@@ -7,7 +7,6 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
-- WrenchBuddy now has version numbers. Tap Account to see which version you're on and what's new.
 
 ## 1.0.0 (December 4, 2026)
 
@@ -19,7 +18,8 @@ The first official release.
 - **Diagnostics**: read and clear trouble codes, explained in plain English and linked to your manual.
 - **Manual**: add your owner's or service manual as a PDF and search every page.
 - **Fix it**: step-by-step DIY repair guides with a difficulty rating, time, tools, parts and safety notes, plus pictures of the manual pages they use and the how-to video.
-- **Scan a bill**: take a photo or pick a PDF of a mechanic's bill or estimate and it's added to your history.
+- **Scan a bill**: take a photo or pick a PDF of a mechanic's bill or estimate and it's added to your history. **Import** takes a bill, an estimate or a spreadsheet.
 - **Import and export** your service history as a spreadsheet (CSV).
 - **Sign in** to keep everything in sync between your phone and your computer.
 - New name and logo: **WrenchBuddy**. Tap the logo to go back to your Garage.
+- Version numbers and this **What's new** list, under Account.
