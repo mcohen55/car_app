@@ -1,13 +1,11 @@
 import { db, type ManualPage } from '../db';
 
-/** Extract the text of every page of a PDF and store it for search. */
-export async function indexManual(manualId: number, file: Blob, onProgress?: (done: number, total: number) => void) {
+/** Open a PDF of any size by reading it in slices instead of loading it all into memory, so very large
+ *  manuals (factory service manuals can be close to 1 GB) don't crash the tab. */
+export async function openLargePdf(file: Blob) {
   const pdfjs = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-
-  // Read the file in slices instead of loading it all into memory, so very large
-  // manuals (factory service manuals can be close to 1 GB) don't crash the tab.
   class BlobRange extends pdfjs.PDFDataRangeTransport {
     requestDataRange(begin: number, end: number) {
       void file
@@ -18,7 +16,12 @@ export async function indexManual(manualId: number, file: Blob, onProgress?: (do
   }
   const head = new Uint8Array(await file.slice(0, Math.min(file.size, 65536)).arrayBuffer());
   const range = new BlobRange(file.size, head);
-  const task = pdfjs.getDocument({ range, rangeChunkSize: 1 << 20, disableAutoFetch: true, disableStream: true });
+  return pdfjs.getDocument({ range, rangeChunkSize: 1 << 20, disableAutoFetch: true, disableStream: true });
+}
+
+/** Extract the text of every page of a PDF and store it for search. */
+export async function indexManual(manualId: number, file: Blob, onProgress?: (done: number, total: number) => void) {
+  const task = await openLargePdf(file);
   const doc = await task.promise;
   await db.manuals.update(manualId, { pageCount: doc.numPages });
   await db.manualPages.where('manualId').equals(manualId).delete();
