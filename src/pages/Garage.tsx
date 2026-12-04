@@ -107,7 +107,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
 }
 
 function OdometerModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
-  const [val, setVal] = useState(String(vehicle.odometer));
+  const [val, setVal] = useState(vehicle.odometer ? String(vehicle.odometer) : '');
   const save = async () => {
     await db.vehicles.update(vehicle.id, { odometer: Number(val), odometerUpdatedAt: new Date().toISOString() });
     onClose();
@@ -177,10 +177,18 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
         </div>
       </div>
 
+      {!vehicle.odometer && (
+        <div className="banner warn">
+          <GaugeIcon size={18} color="var(--warn)" />
+          <div className="small" style={{ flex: 1 }}>What does the odometer read? Maintenance reminders need the current mileage.</div>
+          <button className="btn primary" onClick={() => setModal('odo')}>Enter mileage</button>
+        </div>
+      )}
+
       <div className="grid grid-4">
         <button className="card stack" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setModal('odo')}>
           <span className="stat-label">Odometer</span>
-          <span className="stat-value">{fmtMiles(vehicle.odometer)}<small>mi</small></span>
+          <span className="stat-value">{vehicle.odometer ? fmtMiles(vehicle.odometer) : '—'}<small>mi</small></span>
           <span className="small faint">Updated {fmtDate(vehicle.odometerUpdatedAt)} · tap to update</span>
         </button>
         <div className="card stack">
