@@ -372,13 +372,15 @@ export function GuideView() {
       {g.specs.length > 0 && (
         <section className="card">
           <div className="card-head"><h2>Specs</h2></div>
-          <table className="specs">
-            <tbody>
-              {g.specs.map((s, i) => (
-                <tr key={i}><td>{s.item}</td><td className="mono">{s.value}</td><td><SourceChip src={bySrc.get(s.source)} onManual={openManual} /></td></tr>
-              ))}
-            </tbody>
-          </table>
+          <dl className="specs">
+            {g.specs.map((s, i) => (
+              <div key={i} className="spec">
+                <dt>{s.item}</dt>
+                <dd className={s.value.length <= 24 ? 'short' : ''}>{s.value}</dd>
+                <div className="spec-src"><SourceChip src={bySrc.get(s.source)} onManual={openManual} /></div>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
 
