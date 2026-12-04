@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, Check, Download, FileText, Hammer, History, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
@@ -308,6 +308,11 @@ export default function MaintenancePage() {
   const [more, setMore] = useState(false);
   const [deleting, setDeleting] = useState<ServiceRecord | null>(null);
   const phone = useIsPhone();
+  const { hash } = useLocation();
+  const loaded = services !== undefined;
+  useEffect(() => {
+    if (hash === '#history' && loaded) document.getElementById('history')?.scrollIntoView({ block: 'start' });
+  }, [hash, loaded]);
 
   if (!active)
     return (
@@ -368,7 +373,7 @@ export default function MaintenancePage() {
         </div>
       )}
 
-      <div className="card">
+      <div className="card" id="history">
         <div className="card-head">
           <h2>Service history</h2>
           <div className="row">
