@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, History, Info, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, History, Info, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
+import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
 import { useVehicles } from '../state/vehicle';
@@ -171,12 +172,76 @@ function DueRow({ d, onDone, onEdit }: { d: DueStatus; onDone: () => void; onEdi
   );
 }
 
+function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existing: ServiceRecord[]; onClose: () => void }) {
+  const [rows, setRows] = useState<ImportRow[]>();
+  const [fileName, setFileName] = useState('');
+  const isDup = (r: ImportRow) => existing.some((e) => e.date === r.date && e.odometer === r.odometer);
+  const good = rows?.filter((r) => !r.problems.length && !isDup(r)) ?? [];
+
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    setFileName(f.name);
+    setRows(rowsFromCsv(await f.text(), vehicle.schedule));
+  };
+  const save = async () => {
+    await db.services.bulkAdd(good.map(({ problems: _p, ...r }) => ({ ...r, vehicleId: vehicle.id })) as never);
+    const maxOdo = Math.max(...good.map((r) => r.odometer));
+    if (maxOdo > vehicle.odometer) await db.vehicles.update(vehicle.id, { odometer: maxOdo, odometerUpdatedAt: new Date().toISOString() });
+    onClose();
+  };
+  const name = (id: string) => vehicle.schedule.find((i) => i.id === id)?.name ?? id;
+
+  return (
+    <Modal
+      title="Import service history"
+      onClose={onClose}
+      footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!good.length} onClick={save}><Upload size={16} />Import {good.length || ''} record{good.length === 1 ? '' : 's'}</button></>}
+    >
+      <p className="small dim">
+        Choose a CSV file with columns for <b>date</b>, <b>mileage</b> and <b>work performed</b> (cost, shop and notes are optional). Separate several jobs in one visit with “;”. Work like “oil change” or “cabin filter” is matched to your schedule automatically; anything else is kept in the notes.
+      </p>
+      <label className="btn" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
+        <Upload size={16} />{fileName || 'Choose CSV file'}
+        <input type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      </label>
+      {rows && (
+        <div className="list">
+          {rows.map((r, i) => {
+            const dup = isDup(r);
+            return (
+              <div key={i} className="list-item" style={{ alignItems: 'flex-start', opacity: r.problems.length || dup ? 0.6 : 1 }}>
+                <div style={{ width: 96 }} className="small dim">{r.date ? fmtDate(r.date) : '—'}<br />{r.odometer ? `${fmtMiles(r.odometer)} mi` : '—'}</div>
+                <div style={{ flex: 1 }} className="small">
+                  <div style={{ fontWeight: 600 }}>{r.itemIds.map(name).join(', ') || 'Nothing matched'}</div>
+                  {r.notes && <div className="dim">{r.notes}</div>}
+                  {r.problems.length > 0 && <div style={{ color: 'var(--bad)' }}>Skipped: {r.problems.join(', ')}</div>}
+                  {dup && !r.problems.length && <div className="dim">Already in your history</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function exportHistory(vehicle: Vehicle, records: ServiceRecord[]) {
+  const blob = new Blob([historyToCsv(records, vehicle.schedule)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${vehicle.year}-${vehicle.make}-${vehicle.model}-service-history.csv`.replace(/\s+/g, '-');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export default function MaintenancePage() {
   const { active } = useVehicles();
   const due = useDueList(active);
   const services = useServices(active?.id);
   const [log, setLog] = useState<{ preselect?: string[] } | null>(null);
   const [edit, setEdit] = useState<{ item?: ScheduleItem } | null>(null);
+  const [importing, setImporting] = useState(false);
 
   if (!active)
     return (
@@ -194,6 +259,7 @@ export default function MaintenancePage() {
           <p className="dim">At {fmtMiles(active.odometer)} miles · {template?.label ?? 'Custom schedule'}</p>
         </div>
         <div className="row wrap">
+          <button className="btn" onClick={() => setImporting(true)}><Upload size={16} />Import history</button>
           <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
           <button className="btn primary" onClick={() => setLog({})}><Wrench size={16} />Log service</button>
         </div>
@@ -221,7 +287,10 @@ export default function MaintenancePage() {
       {template && <p className="small faint">Intervals from: {template.source}. Check them against your owner’s manual and tap the pencil to change any of them.</p>}
 
       <div className="card">
-        <div className="card-head"><h2>Service history</h2></div>
+        <div className="card-head">
+          <h2>Service history</h2>
+          {!!services?.length && <button className="btn ghost sm" onClick={() => exportHistory(active, services)}><Download size={15} />Export CSV</button>}
+        </div>
         {services?.length ? (
           <div className="list">
             {services.map((s) => (
@@ -244,6 +313,7 @@ export default function MaintenancePage() {
       </div>
 
       {log && <LogServiceModal vehicle={active} preselect={log.preselect} onClose={() => setLog(null)} />}
+      {importing && <ImportModal vehicle={active} existing={services ?? []} onClose={() => setImporting(false)} />}
       {edit && <EditItemModal vehicle={active} item={edit.item} onClose={() => setEdit(null)} />}
     </>
   );
