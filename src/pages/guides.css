@@ -64,11 +64,23 @@
 .kit li:first-child { border-top: 0; padding-top: 0; }
 .pill.tiny { height: 19px; font-size: 11px; margin-left: 8px; vertical-align: 1px; }
 
-.specs { width: 100%; border-collapse: collapse; font-size: 14px; }
-.specs td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
-.specs tr:first-child td { border-top: 0; }
-.specs td:nth-child(2) { font-weight: 650; white-space: nowrap; }
-.specs td:last-child { text-align: right; }
+.specs { margin: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; font-size: 14px; }
+.spec { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 4px 14px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.spec:first-child { border-top: 0; padding-top: 0; }
+.spec dt { color: var(--text-dim); }
+.spec dd { margin: 0; overflow-wrap: anywhere; }
+.spec dd.short { font-family: var(--mono); font-weight: 650; }
+.spec-src { justify-self: end; }
+@media (max-width: 640px) {
+  .specs { grid-template-columns: minmax(0, 1fr); }
+  .spec { grid-template-columns: minmax(0, 1fr) auto; }
+  .spec dt { grid-column: 1; }
+  .spec-src { grid-column: 2; grid-row: 1; }
+  .spec dd { grid-column: 1 / -1; }
+}
+/* Long words and links in AI-written text must never push the page sideways. */
+.guide { min-width: 0; overflow-wrap: anywhere; }
+.src-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .step { display: flex; gap: 14px; align-items: flex-start; }

@@ -81,7 +81,7 @@ export const GUIDE_SCHEMA = obj({
   stop_and_call_a_pro_if: { ...strList, description: 'Specific situations where the person should stop and get help.' },
   tools: { type: 'array', items: obj({ name: str, note: { ...str, description: 'Size or spec, or why it is needed; "" if none' }, special: { type: 'boolean', description: 'true if most people would need to buy or borrow it' } }) },
   parts: { type: 'array', items: obj({ name: str, quantity: str, part_number: { ...str, description: 'OEM or common aftermarket number if known from sources, else ""' }, note: str }) },
-  specs: { type: 'array', description: 'Torque values, fluid types and capacities, gaps. Only values found in the sources.', items: obj({ item: str, value: str, source: { ...str, description: 'id of the source it came from' } }) },
+  specs: { type: 'array', description: 'Torque values, fluid types and capacities, gaps. Only values found in the sources.', items: obj({ item: str, value: { ...str, description: 'Keep it short: the number and unit, e.g. "18 lb·ft" or "5W-30, 5.7 qt". Put advice in a step instead.' }, source: { ...str, description: 'id of the source it came from' } }) },
   steps: {
     type: 'array',
     items: obj({
