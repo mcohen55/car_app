@@ -1,0 +1,36 @@
+# Garage: car maintenance and diagnostics
+
+A personal app for keeping cars healthy: live engine data from an OBD-II Bluetooth adapter, mileage and MPG tracking, a maintenance tracker built on factory intervals, trouble code lookup, and a searchable copy of your own service manual.
+
+## Features
+
+- **Garage**: vehicles, odometer, fill-ups and MPG, what's due next, recent drives.
+- **Live**: RPM, speed, coolant, throttle, load, battery, fuel level, instant and trip MPG over a BLE ELM327 adapter (tested profile: Veepeak OBDCheck BLE+). Each drive is logged and added to the odometer. **Try demo** runs a simulated car.
+- **Maintenance**: factory schedules for the 2016–2019 Ford Explorer and the 2007–2011 Honda CR-V (with Maintenance Minder codes like `B12`), plus a general schedule for other cars. Every interval is editable.
+- **Diagnostics**: reads stored and pending codes, explains them in plain English, shows emissions readiness, clears codes, and links each code to the matching pages of your manual.
+- **Manual**: upload a PDF; every page is indexed on the device for search.
+
+All data is stored on the device (IndexedDB). Nothing is sent to a server.
+
+## Running it
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit tests
+npm run build
+```
+
+## Using the adapter
+
+Web Bluetooth works in **Chrome or Edge** on Mac, Windows, ChromeOS and Android. Plug the adapter in, turn the ignition on, open **Live** and press **Connect adapter**. iPhone browsers do not support Web Bluetooth, so live data on iPhone needs the native wrapper (planned, see below).
+
+## Manuals and copyright
+
+Factory service manuals are copyrighted. The app does not ship any manual; you add a PDF you own for your own car.
+
+## Roadmap
+
+1. iPhone app (Capacitor wrapper with a native BLE plugin) so live data works on the phone.
+2. Short step-by-step repair guides written from the matching manual pages, with page citations.
+3. Reminders, cloud sync between phone and computer, and Ford/Honda enhanced codes.

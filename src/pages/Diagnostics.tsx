@@ -1,0 +1,174 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { AlertTriangle, BookOpen, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
+import { useObd } from '../state/obd';
+import { useVehicles } from '../state/vehicle';
+import { explainCode, isValidCode } from '../lib/obd/dtc';
+import { SEVERITY_TEXT } from '../data/dtcCodes';
+import type { MonitorStatus } from '../lib/obd/pids';
+import { db } from '../db';
+import { Empty, Modal, fmtDate } from '../components/ui';
+
+const SEV_CLASS = { high: 'bad', medium: 'warn', low: 'info', unknown: '' } as const;
+const SEV_LABEL = { high: 'Serious', medium: 'Moderate', low: 'Minor', unknown: 'Unknown' } as const;
+
+function CodeCard({ code, kind }: { code: string; kind?: 'stored' | 'pending' }) {
+  const e = explainCode(code);
+  const nav = useNavigate();
+  const q = e.searchTerms.length ? e.searchTerms[0] : e.code;
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div className="row wrap" style={{ gap: 10 }}>
+        <span className="code-chip">{e.code}</span>
+        <span className={`pill ${SEV_CLASS[e.severity]}`}><span className="dot" />{SEV_LABEL[e.severity]}</span>
+        {kind === 'pending' && <span className="pill">Pending</span>}
+        <span className="spacer" />
+        <button className="btn sm" onClick={() => nav(`/manual?q=${encodeURIComponent(q)}&code=${e.code}`)}><BookOpen size={15} />Find in manual</button>
+      </div>
+      <div>
+        <h3 style={{ fontSize: 17 }}>{e.title}</h3>
+        <p className="small dim" style={{ marginTop: 4 }}>{e.system}{e.subsystem ? ` · ${e.subsystem}` : ''}{!e.generic && ' · manufacturer specific'}</p>
+      </div>
+      <p className="small">{SEVERITY_TEXT[e.severity]}</p>
+      {(e.causes.length > 0 || e.symptoms.length > 0) && (
+        <div className="grid grid-2">
+          {e.causes.length > 0 && (
+            <div><div className="stat-label" style={{ marginBottom: 6 }}>Likely causes, most common first</div><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{e.causes.map((c) => <li key={c}>{c}</li>)}</ul></div>
+          )}
+          {e.symptoms.length > 0 && (
+            <div><div className="stat-label" style={{ marginBottom: 6 }}>What you may notice</div><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{e.symptoms.map((c) => <li key={c}>{c}</li>)}</ul></div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Readiness({ m }: { m: MonitorStatus }) {
+  const notReady = m.monitors.filter((x) => !x.ready);
+  // Most US states allow one incomplete monitor for 2001+ vehicles.
+  const pass = !m.milOn && notReady.length <= 1;
+  const verdict = m.milOn ? 'Would fail: check engine light is on' : pass ? 'Likely to pass' : 'Not ready yet';
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2><Leaf size={18} style={{ verticalAlign: -3, marginRight: 6 }} />Emissions readiness</h2>
+        <span className={`pill ${pass ? 'ok' : m.milOn ? 'bad' : 'warn'}`}><span className="dot" />{verdict}</span>
+      </div>
+      <p className="small dim" style={{ marginBottom: 12 }}>
+        Check engine light {m.milOn ? <b style={{ color: 'var(--bad)' }}>ON</b> : 'off'} · {m.dtcCount} stored code{m.dtcCount === 1 ? '' : 's'}.
+        {notReady.length > 0 && ' Monitors that are not ready usually finish after a few days of mixed driving, especially after codes were cleared or the battery was disconnected.'}
+      </p>
+      <div className="grid grid-3">
+        {m.monitors.map((x) => (
+          <div key={x.name} className="row small">
+            {x.ready ? <CheckCircle2 size={16} color="var(--ok)" /> : <CircleDashed size={16} color="var(--warn)" />}
+            {x.name}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function DiagnosticsPage() {
+  const { active } = useVehicles();
+  const obd = useObd();
+  const [lookup, setLookup] = useState('');
+  const [result, setResult] = useState<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null }>();
+  const [scanning, setScanning] = useState(false);
+  const [err, setErr] = useState<string>();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const history = useLiveQuery(() => (active ? db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date') : []), [active?.id]);
+
+  const connected = obd.status === 'connected';
+  const scan = async () => {
+    setScanning(true);
+    setErr(undefined);
+    try {
+      setResult(await obd.readCodes());
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setScanning(false);
+    }
+  };
+  const clear = async () => {
+    setConfirmClear(false);
+    await obd.clearCodes();
+    await scan();
+  };
+
+  const lookupCode = lookup.trim().toUpperCase();
+  const total = result ? result.stored.length + result.pending.length : 0;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Diagnostics</h1>
+          <p className="dim">Read check engine codes, see what they mean, and jump to the repair steps.</p>
+        </div>
+        <div className="row wrap">
+          {connected ? (
+            <>
+              {result && total > 0 && <button className="btn" onClick={() => setConfirmClear(true)}><Eraser size={16} />Clear codes</button>}
+              <button className="btn primary" onClick={scan} disabled={scanning}><ScanLine size={16} />{scanning ? 'Scanning…' : 'Scan for codes'}</button>
+            </>
+          ) : (
+            <Link className="btn primary" to="/dashboard"><ScanLine size={16} />Connect to scan</Link>
+          )}
+        </div>
+      </div>
+
+      {err && <div className="banner bad"><AlertTriangle size={18} color="var(--bad)" /><div className="small">{err}</div></div>}
+
+      {result && (
+        total === 0 ? (
+          <div className="card"><Empty icon={<CheckCircle2 size={24} color="var(--ok)" />} title="No trouble codes"><p className="small dim">The engine computer has no stored or pending codes.</p></Empty></div>
+        ) : (
+          <div className="stack" style={{ gap: 16 }}>
+            {result.stored.map((c) => <CodeCard key={c} code={c} kind="stored" />)}
+            {result.pending.filter((c) => !result.stored.includes(c)).map((c) => <CodeCard key={c} code={c} kind="pending" />)}
+          </div>
+        )
+      )}
+      {result?.monitors && <Readiness m={result.monitors} />}
+
+      <div className="card">
+        <div className="card-head"><h2>Look up a code</h2></div>
+        <div className="row">
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search size={16} className="faint" style={{ position: 'absolute', left: 12, top: 12 }} />
+            <input className="input mono" style={{ paddingLeft: 36 }} value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="P0420" maxLength={5} />
+          </div>
+        </div>
+        {lookupCode.length === 5 && (isValidCode(lookupCode) ? <div style={{ marginTop: 14 }}><CodeCard code={lookupCode} /></div> : <p className="small dim" style={{ marginTop: 10 }}>Codes look like a letter (P, B, C or U) and four characters, e.g. P0301.</p>)}
+      </div>
+
+      {!!history?.length && (
+        <div className="card">
+          <div className="card-head"><h2>Scan history</h2></div>
+          <div className="list">
+            {history.slice(0, 10).map((s) => (
+              <div key={s.id} className="list-item">
+                <span className="small dim" style={{ width: 100 }}>{fmtDate(s.date)}</span>
+                <div className="row wrap" style={{ flex: 1, gap: 6 }}>
+                  {s.cleared ? <span className="pill">Codes cleared</span> : s.stored.length + s.pending.length === 0 ? <span className="pill ok">No codes</span> : [...s.stored, ...s.pending].map((c) => <button key={c} className="code-chip" style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setLookup(c)}>{c}</button>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {confirmClear && (
+        <Modal title="Clear trouble codes?" onClose={() => setConfirmClear(false)} footer={<><button className="btn ghost" onClick={() => setConfirmClear(false)}>Cancel</button><button className="btn primary" onClick={clear}>Clear codes</button></>}>
+          <p>This turns off the check engine light and erases the codes and freeze-frame data. If the problem is still there, the light will come back.</p>
+          <p className="small dim">It also resets the emissions readiness monitors, so the car will not pass an emissions test until you have driven it for a few days.</p>
+        </Modal>
+      )}
+    </>
+  );
+}
