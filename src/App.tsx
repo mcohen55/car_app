@@ -1,5 +1,11 @@
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
-import { BookOpen, Car, Gauge as GaugeIcon, ScanLine, Wrench } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BookOpen, Car, Cloud, CloudOff, Gauge as GaugeIcon, LogOut, RefreshCw, ScanLine, Wrench } from 'lucide-react';
+import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
+import { syncNow } from './lib/sync';
+import { supabase } from './lib/supabase';
+import { Modal, fmtDate } from './components/ui';
+import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles, vehicleTitle } from './state/vehicle';
 import GaragePage from './pages/Garage';
@@ -62,6 +68,72 @@ function VehicleSwitcher() {
   );
 }
 
+function syncLabel(s: ReturnType<typeof useSyncStatus>) {
+  if (s.phase === 'syncing') return 'Syncing…';
+  if (s.phase === 'offline') return 'Offline · changes saved here';
+  if (s.phase === 'error') return 'Sync problem · will retry';
+  if (s.lastSynced) return 'Synced';
+  return 'Connecting…';
+}
+
+function AccountButton() {
+  const { session, signOut } = useAuth();
+  const s = useSyncStatus();
+  const [open, setOpen] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const bad = s.phase === 'error' || s.phase === 'offline';
+  const Icon = bad ? CloudOff : s.phase === 'syncing' ? RefreshCw : Cloud;
+  return (
+    <>
+      <button className={`btn ghost sm ${bad ? 'warn-text' : ''}`} onClick={() => setOpen(true)} aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
+        <Icon size={17} className={s.phase === 'syncing' ? 'spin' : undefined} />
+        <span className="hide-phone">{syncLabel(s)}</span>
+      </button>
+      {open && (
+        <Modal
+          title="Account"
+          onClose={() => {
+            setOpen(false);
+            setConfirmOut(false);
+          }}
+          footer={
+            confirmOut ? (
+              <>
+                <button className="btn ghost" onClick={() => setConfirmOut(false)}>Cancel</button>
+                <button className="btn danger" onClick={() => void signOut()}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <button className="btn ghost" onClick={() => setConfirmOut(true)}><LogOut size={16} />Sign out</button>
+                <button className="btn primary" onClick={() => void syncNow()} disabled={s.phase === 'syncing'}><RefreshCw size={16} />Sync now</button>
+              </>
+            )
+          }
+        >
+          <div className="stack">
+            <div>
+              <div className="stat-label">Signed in as</div>
+              <div className="email">{session?.user.email}</div>
+            </div>
+            <div>
+              <div className="stat-label">Sync</div>
+              <div>{syncLabel(s)}{s.lastSynced && s.phase !== 'syncing' ? ` · last ${fmtDate(s.lastSynced)} ${new Date(s.lastSynced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}</div>
+              {s.pending > 0 && <div className="small faint">{s.pending} change{s.pending === 1 ? '' : 's'} waiting to upload</div>}
+              {s.phase === 'error' && s.error && <div className="small faint">{s.error}</div>}
+            </div>
+            <p className="small dim">
+              Everything you add here is saved to your account and shows up on any device where you sign in. Manual PDFs stay on the device you added them on; their searchable text syncs.
+            </p>
+            {confirmOut && (
+              <div className="banner warn small">Signing out removes your data from this device. It stays in your account and comes back when you sign in again.</div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 function Shell() {
   return (
     <div className="shell">
@@ -78,12 +150,15 @@ function Shell() {
             {label}
           </NavLink>
         ))}
-        <div className="sidebar-foot faint small">Your data stays on this device.</div>
+        <div className="sidebar-foot faint small">Synced to your account.</div>
       </aside>
       <div className="main">
         <header className="topbar">
           <VehicleSwitcher />
-          <ConnectionPill />
+          <div className="row" style={{ gap: 6 }}>
+            <ConnectionPill />
+            <AccountButton />
+          </div>
         </header>
         <main className="content">
           <Routes>
@@ -107,14 +182,31 @@ function Shell() {
   );
 }
 
+function Gate() {
+  const { session } = useAuth();
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((e) => e === 'PASSWORD_RECOVERY' && setRecovering(true));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (session === undefined) return null;
+  if (recovering) return <NewPasswordPage onDone={() => setRecovering(false)} />;
+  if (!session) return <SignInPage />;
+  return (
+    <VehicleProvider>
+      <ObdProvider>
+        <Shell />
+      </ObdProvider>
+    </VehicleProvider>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <VehicleProvider>
-        <ObdProvider>
-          <Shell />
-        </ObdProvider>
-      </VehicleProvider>
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

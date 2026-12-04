@@ -1,7 +1,16 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { ScheduleItem } from './data/schedules';
 
-export interface Vehicle {
+/** Fields every synced row carries. Filled in automatically by the hooks in lib/sync.ts. */
+export interface Synced {
+  /** Same on every device; the local numeric id is not. */
+  uid?: string;
+  updatedAt?: string;
+  /** 1 while a local change hasn't reached the account yet. */
+  dirty?: 0 | 1;
+}
+
+export interface Vehicle extends Synced {
   id: number;
   nickname: string;
   year: number;
@@ -19,7 +28,7 @@ export interface Vehicle {
   createdAt: string;
 }
 
-export interface ServiceRecord {
+export interface ServiceRecord extends Synced {
   id: number;
   vehicleId: number;
   date: string;
@@ -31,7 +40,7 @@ export interface ServiceRecord {
   notes?: string;
 }
 
-export interface FuelLog {
+export interface FuelLog extends Synced {
   id: number;
   vehicleId: number;
   date: string;
@@ -41,7 +50,7 @@ export interface FuelLog {
   full: boolean;
 }
 
-export interface Trip {
+export interface Trip extends Synced {
   id: number;
   vehicleId: number;
   startedAt: string;
@@ -51,7 +60,7 @@ export interface Trip {
   maxRpm?: number;
 }
 
-export interface DtcScan {
+export interface DtcScan extends Synced {
   id: number;
   vehicleId: number;
   date: string;
@@ -61,11 +70,12 @@ export interface DtcScan {
   cleared?: boolean;
 }
 
-export interface Manual {
+export interface Manual extends Synced {
   id: number;
   vehicleId?: number;
   name: string;
-  file: Blob;
+  /** Only on the device the PDF was added on. Other devices get the searchable text. */
+  file?: Blob;
   pageCount: number;
   addedAt: string;
   indexed: boolean;
@@ -73,7 +83,7 @@ export interface Manual {
   textPages?: number;
 }
 
-export interface ManualPage {
+export interface ManualPage extends Synced {
   id?: number;
   manualId: number;
   page: number;
@@ -88,7 +98,54 @@ export const db = new Dexie('garage') as Dexie & {
   scans: EntityTable<DtcScan, 'id'>;
   manuals: EntityTable<Manual, 'id'>;
   manualPages: EntityTable<ManualPage, 'id'>;
+  tombstones: EntityTable<Tombstone, 'key'>;
+  meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
+
+/** A local delete waiting to be sent to the account. */
+export interface Tombstone {
+  key: string;
+  kind: SyncKind;
+  uid: string;
+  at: string;
+}
+
+export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages'] as const;
+export type SyncKind = (typeof SYNC_KINDS)[number];
+
+/** A stable id from a row's natural key, so the same car or record added on two devices before sync merges into one. */
+export function naturalUid(kind: SyncKind, key: string): string {
+  let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  const str = `${kind}|${key.toLowerCase()}`;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = Math.imul(h2 ^ c, 2246822507);
+  }
+  return `n-${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/** Natural key per kind, given the parent's uid where the row belongs to a car or manual. */
+export function naturalKey(kind: SyncKind, row: Record<string, unknown>, parentUid = ''): string {
+  switch (kind) {
+    case 'vehicles':
+      return `${row.year}|${row.make}|${row.model}|${row.nickname ?? ''}`;
+    case 'services':
+    case 'fuel':
+      return `${parentUid}|${row.date}|${row.odometer}`;
+    case 'trips':
+      return `${parentUid}|${row.startedAt}`;
+    case 'scans':
+      return `${parentUid}|${row.date}`;
+    case 'manuals':
+      return `${row.name}|${row.pageCount}`;
+    case 'manualPages':
+      return `${parentUid}|${row.page}`;
+  }
+}
+
+/** Timestamp for history that predates sync, so any real edit made since wins. */
+export const OLD_STAMP = '2000-01-01T00:00:00.000Z';
 
 db.version(1).stores({
   vehicles: '++id, createdAt',
@@ -99,6 +156,53 @@ db.version(1).stores({
   manuals: '++id, vehicleId',
   manualPages: '++id, manualId, [manualId+page]',
 });
+
+db.version(2)
+  .stores({
+    vehicles: '++id, createdAt, uid, dirty',
+    services: '++id, vehicleId, date, odometer, uid, dirty',
+    fuel: '++id, vehicleId, odometer, uid, dirty',
+    trips: '++id, vehicleId, startedAt, uid, dirty',
+    scans: '++id, vehicleId, date, uid, dirty',
+    manuals: '++id, vehicleId, uid, dirty',
+    manualPages: '++id, manualId, [manualId+page], uid, dirty',
+    tombstones: 'key',
+    meta: 'key',
+  })
+  .upgrade(async (tx) => {
+    const seen = new Set<string>();
+    const unique = (uid: string, id: number) => {
+      const u = seen.has(uid) ? `${uid}-${id}` : uid;
+      seen.add(u);
+      return u;
+    };
+    // Give rows from before sync a stable id so copies of the same data on two devices merge.
+    const vUid = new Map<number, string>();
+    await tx.table('vehicles').toCollection().modify((v: Vehicle) => {
+      v.uid = unique(naturalUid('vehicles', naturalKey('vehicles', v as never)), v.id);
+      v.updatedAt = v.odometerUpdatedAt || v.createdAt || OLD_STAMP;
+      v.dirty = 1;
+      vUid.set(v.id, v.uid);
+    });
+    const mUid = new Map<number, string>();
+    await tx.table('manuals').toCollection().modify((m: Manual) => {
+      m.uid = unique(naturalUid('manuals', naturalKey('manuals', m as never)), m.id);
+      m.updatedAt = m.addedAt || OLD_STAMP;
+      m.dirty = 1;
+      mUid.set(m.id, m.uid);
+    });
+    for (const kind of ['services', 'fuel', 'trips', 'scans'] as const)
+      await tx.table(kind).toCollection().modify((r: Record<string, unknown> & Synced) => {
+        r.uid = unique(naturalUid(kind, naturalKey(kind, r, vUid.get(r.vehicleId as number))), r.id as number);
+        r.updatedAt = OLD_STAMP;
+        r.dirty = 1;
+      });
+    await tx.table('manualPages').toCollection().modify((r: ManualPage) => {
+      r.uid = unique(naturalUid('manualPages', naturalKey('manualPages', r as never, mUid.get(r.manualId))), r.id!);
+      r.updatedAt = OLD_STAMP;
+      r.dirty = 1;
+    });
+  });
 
 export const today = () => new Date().toISOString().slice(0, 10);
 

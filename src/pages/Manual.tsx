@@ -54,7 +54,11 @@ function Uploader({ vehicle }: { vehicle: Vehicle }) {
 }
 
 function Viewer({ manual, page, onClose }: { manual: Manual; page: number; onClose: () => void }) {
-  const url = useMemo(() => URL.createObjectURL(manual.file), [manual.file]);
+  return manual.file ? <PdfViewer manual={manual} file={manual.file} page={page} onClose={onClose} /> : <TextViewer manual={manual} page={page} onClose={onClose} />;
+}
+
+function PdfViewer({ manual, file, page, onClose }: { manual: Manual; file: Blob; page: number; onClose: () => void }) {
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   return (
     <Modal wide title={`${manual.name} · PDF page ${page}`} onClose={onClose}>
@@ -64,6 +68,30 @@ function Viewer({ manual, page, onClose }: { manual: Manual; page: number; onClo
         <a className="btn sm" href={`${url}#page=${page}`} target="_blank" rel="noreferrer"><ExternalLink size={14} />New tab</a>
       </div>
       <iframe title="Service manual" src={`${url}#page=${page}`} style={{ flex: 1, width: '100%', border: 0, minHeight: 0 }} />
+    </Modal>
+  );
+}
+
+/** On a device that doesn't have the PDF, show the page's text, which syncs. */
+function TextViewer({ manual, page, onClose }: { manual: Manual; page: number; onClose: () => void }) {
+  const [p, setP] = useState(page);
+  const text = useLiveQuery(() => db.manualPages.where('[manualId+page]').equals([manual.id, p]).first().then((r) => r?.text ?? ''), [manual.id, p]);
+  return (
+    <Modal
+      wide
+      title={`${manual.name} · page ${p}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" disabled={p <= 1} onClick={() => setP(p - 1)}>Previous page</button>
+          <button className="btn" disabled={!!manual.pageCount && p >= manual.pageCount} onClick={() => setP(p + 1)}>Next page</button>
+        </>
+      }
+    >
+      <div className="banner small" style={{ margin: 14 }}>
+        The PDF is on the device you added it from, so this shows the page’s text. Pictures and diagrams are in the PDF.
+      </div>
+      <pre className="manual-text">{text || (text === '' ? 'No text on this page (it may be a diagram).' : 'Loading…')}</pre>
     </Modal>
   );
 }
