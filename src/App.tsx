@@ -1,6 +1,6 @@
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { BookOpen, Car, Cloud, CloudOff, Gauge as GaugeIcon, LogOut, RefreshCw, ScanLine, Wrench } from 'lucide-react';
+import { BookOpen, Car, Cloud, CloudOff, Gauge as GaugeIcon, Hammer, LogOut, RefreshCw, ScanLine, Wrench } from 'lucide-react';
 import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
 import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
@@ -13,12 +13,14 @@ import DashboardPage from './pages/Dashboard';
 import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
 import ManualPage from './pages/Manual';
+import { GuideStart, GuideView, GuidesHome } from './pages/Guides';
 
 const NAV = [
   { to: '/', label: 'Garage', icon: Car, end: true },
   { to: '/dashboard', label: 'Live', icon: GaugeIcon },
-  { to: '/maintenance', label: 'Maintenance', icon: Wrench },
-  { to: '/diagnostics', label: 'Diagnostics', icon: ScanLine },
+  { to: '/maintenance', label: 'Maintenance', short: 'Service', icon: Wrench },
+  { to: '/diagnostics', label: 'Diagnostics', short: 'Codes', icon: ScanLine },
+  { to: '/fix', label: 'Fix it', icon: Hammer },
   { to: '/manual', label: 'Manual', icon: BookOpen },
 ];
 
@@ -167,14 +169,17 @@ function Shell() {
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/diagnostics" element={<DiagnosticsPage />} />
             <Route path="/manual" element={<ManualPage />} />
+            <Route path="/fix" element={<GuidesHome />} />
+            <Route path="/fix/new" element={<GuideStart />} />
+            <Route path="/fix/:id" element={<GuideView />} />
           </Routes>
         </main>
       </div>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end}>
+        {NAV.map(({ to, label, short, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end} aria-label={label}>
             <Icon size={21} />
-            {label}
+            {short ?? label}
           </NavLink>
         ))}
       </nav>

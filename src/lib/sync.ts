@@ -191,6 +191,7 @@ const ORDER: Record<SyncKind, number> = {
   trips: 2,
   scans: 2,
   manualPages: 3,
+  guides: 2,
 };
 
 async function pull(userId: string): Promise<number> {
