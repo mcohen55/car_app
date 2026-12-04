@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Check, Download, FileText, Hammer, History, Info, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
@@ -8,7 +8,7 @@ import { useVehicles } from '../state/vehicle';
 import { useDueList, useEstimates, useServices } from '../state/useDue';
 import type { DueStatus } from '../lib/maintenance';
 import { ConfirmModal, DuePill, Empty, Field, Modal, fmtDate, fmtMiles, useIsPhone } from '../components/ui';
-import { EditRecordModal, ScanModal } from '../components/ScanDocument';
+import { EditRecordModal, isCsv, ScanModal } from '../components/ScanDocument';
 import { money } from '../lib/scan';
 
 const intervalText = (i: ScheduleItem) => {
@@ -175,17 +175,26 @@ function DueRow({ d, onDone, onEdit }: { d: DueStatus; onDone: () => void; onEdi
   );
 }
 
-function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existing: ServiceRecord[]; onClose: () => void }) {
+function ImportModal({ vehicle, existing, onClose, initialFile, onScan }: { vehicle: Vehicle; existing: ServiceRecord[]; onClose: () => void; initialFile?: File; onScan: (files: File[]) => void }) {
   const [rows, setRows] = useState<ImportRow[]>();
   const [fileName, setFileName] = useState('');
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !initialFile) return;
+    started.current = true;
+    void onFile(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const isDup = (r: ImportRow) => existing.some((e) => e.date === r.date && e.odometer === r.odometer);
   const good = rows?.filter((r) => !r.problems.length && !isDup(r)) ?? [];
 
-  const onFile = async (f?: File) => {
+  async function onFile(f?: File) {
     if (!f) return;
+    // A bill or estimate (PDF or photo) goes to the reader instead.
+    if (!isCsv(f)) return onScan([f]);
     setFileName(f.name);
     setRows(rowsFromCsv(await f.text(), vehicle.schedule));
-  };
+  }
   const save = async () => {
     await db.services.bulkAdd(good.map(({ problems: _p, ...r }) => ({ ...r, vehicleId: vehicle.id })) as never);
     const maxOdo = Math.max(...good.map((r) => r.odometer));
@@ -196,16 +205,16 @@ function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existin
 
   return (
     <Modal
-      title="Import service history"
+      title="Import service history from a spreadsheet"
       onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!good.length} onClick={save}><Upload size={16} />Import {good.length || ''} record{good.length === 1 ? '' : 's'}</button></>}
     >
       <p className="small dim">
-        Choose a CSV file with columns for <b>date</b>, <b>mileage</b> and <b>work performed</b> (cost, shop and notes are optional). Separate several jobs in one visit with “;”. Work like “oil change” or “cabin filter” is matched to your schedule automatically; anything else is kept in the notes.
+        Have a mechanic’s bill or estimate as a PDF or photo? Choose it here and the app reads it for you. For a spreadsheet, choose a CSV file with columns for <b>date</b>, <b>mileage</b> and <b>work performed</b> (cost, shop and notes are optional). Separate several jobs in one visit with “;”. Work like “oil change” or “cabin filter” is matched to your schedule automatically; anything else is kept in the notes.
       </p>
       <label className="btn" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
-        <Upload size={16} />{fileName || 'Choose CSV file'}
-        <input type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <Upload size={16} />{fileName || 'Choose file'}
+        <input type="file" accept=".csv,text/csv,application/pdf,.pdf,image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {rows && (
         <div className="list">
@@ -291,11 +300,11 @@ export default function MaintenancePage() {
   const due = useDueList(active);
   const services = useServices(active?.id);
   const estimates = useEstimates(active?.id);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState<false | { files?: File[] }>(false);
   const [editing, setEditing] = useState<{ record: ServiceRecord; markDone?: boolean } | null>(null);
   const [log, setLog] = useState<{ preselect?: string[] } | null>(null);
   const [edit, setEdit] = useState<{ item?: ScheduleItem } | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<false | { file?: File }>(false);
   const [more, setMore] = useState(false);
   const [deleting, setDeleting] = useState<ServiceRecord | null>(null);
   const phone = useIsPhone();
@@ -317,10 +326,13 @@ export default function MaintenancePage() {
         </div>
         <div className="row wrap">
           {phone ? (
-            <button className="btn" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} />More</button>
+            <>
+              <button className="btn" onClick={() => setScanning({})} aria-label="Import a bill, estimate or spreadsheet"><Upload size={16} />Import</button>
+              <button className="btn" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} />More</button>
+            </>
           ) : (
             <>
-              <button className="btn" onClick={() => setScanning(true)}><ScanLine size={16} />Scan bill or estimate</button>
+              <button className="btn" onClick={() => setScanning({})}><ScanLine size={16} />Import bill or estimate</button>
               <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
             </>
           )}
@@ -367,7 +379,7 @@ export default function MaintenancePage() {
         <div className="card-head">
           <h2>Service history</h2>
           <div className="row">
-            <button className="btn ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Import CSV</button>
+            <button className="btn ghost sm" onClick={() => setScanning({})} title="A bill or estimate (PDF or photo), or a CSV spreadsheet"><Upload size={15} />Import</button>
             {!!services?.length && <button className="btn ghost sm" onClick={() => exportHistory(active, services)}><Download size={15} />Export CSV</button>}
           </div>
         </div>
@@ -378,17 +390,21 @@ export default function MaintenancePage() {
             ))}
           </div>
         ) : (
-          <p className="small dim">Nothing logged yet. Tap <b>Scan bill or estimate</b> to add past visits from your paperwork.</p>
+          <p className="small dim">Nothing logged yet. Tap <b>Import</b> to add past visits from a bill, estimate (PDF or photo) or spreadsheet.</p>
         )}
       </div>
 
       {log && <LogServiceModal vehicle={active} preselect={log.preselect} onClose={() => setLog(null)} />}
-      {scanning && vehicles && <ScanModal vehicle={active} vehicles={vehicles} onClose={() => setScanning(false)} />}
+      {scanning && vehicles && (
+        <ScanModal vehicle={active} vehicles={vehicles} initialFiles={scanning.files} onClose={() => setScanning(false)} onCsv={(file) => { setScanning(false); setImporting({ file }); }} />
+      )}
       {editing && vehicles && <EditRecordModal record={editing.record} markDone={editing.markDone} vehicles={vehicles} onClose={() => setEditing(null)} />}
-      {importing && <ImportModal vehicle={active} existing={services ?? []} onClose={() => setImporting(false)} />}
+      {importing && (
+        <ImportModal vehicle={active} existing={services ?? []} initialFile={importing.file} onClose={() => setImporting(false)} onScan={(files) => { setImporting(false); setScanning({ files }); }} />
+      )}
       {more && (
         <Modal title="More" onClose={() => setMore(false)}>
-          <button className="btn lg" onClick={() => { setMore(false); setScanning(true); }}><ScanLine size={18} />Scan bill or estimate</button>
+          <button className="btn lg" onClick={() => { setMore(false); setScanning({}); }}><ScanLine size={18} />Import bill or estimate</button>
           <button className="btn lg" onClick={() => { setMore(false); setEdit({}); }}><Plus size={18} />Add maintenance item</button>
         </Modal>
       )}

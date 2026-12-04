@@ -153,7 +153,13 @@ export function DraftForm({ draft, setDraft, vehicles, lockKind }: { draft: Draf
 type Step = { at: 'pick' } | { at: 'reading' } | { at: 'review'; draft: Draft; cost?: number; vehicleOnDoc?: string | null } | { at: 'failed'; message: string };
 
 /** Take or choose pictures/PDFs of a bill or estimate, let the AI read it, review, save. */
-export function ScanModal({ vehicle, vehicles, onClose }: { vehicle: Vehicle; vehicles: Vehicle[]; onClose: () => void }) {
+export const isCsv = (f: File) => /\.csv$/i.test(f.name) || f.type === 'text/csv';
+
+/**
+ * Take or choose pictures/PDFs of a bill or estimate, let the AI read it, review, save.
+ * A CSV picked here is handed to onCsv (the spreadsheet importer) instead.
+ */
+export function ScanModal({ vehicle, vehicles, onClose, initialFiles, onCsv }: { vehicle: Vehicle; vehicles: Vehicle[]; onClose: () => void; initialFiles?: File[]; onCsv?: (f: File) => void }) {
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -163,12 +169,14 @@ export function ScanModal({ vehicle, vehicles, onClose }: { vehicle: Vehicle; ve
 
   useEffect(() => () => pages.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl)), [pages]);
 
-  const add = async (list: FileList | null) => {
+  const add = async (list: FileList | File[] | null) => {
     if (!list?.length) return;
+    const csv = [...list].find(isCsv);
+    if (csv && onCsv) return onCsv(csv);
     setError('');
     setBusy(true);
     try {
-      const more = await preparePages([...list], pages);
+      const more = await preparePages([...list].filter((f) => !isCsv(f)), pages);
       const next = [...pages, ...more];
       if (next.length > MAX_PAGES) setError(`Up to ${MAX_PAGES} pages at a time. Only the first ${MAX_PAGES} were kept.`);
       setPages(next.slice(0, MAX_PAGES));
@@ -178,6 +186,14 @@ export function ScanModal({ vehicle, vehicles, onClose }: { vehicle: Vehicle; ve
       setBusy(false);
     }
   };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !initialFiles?.length) return;
+    started.current = true;
+    void add(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const tooBig = uploadSize(pages) > UPLOAD_LIMIT;
   const read = async () => {
@@ -228,7 +244,7 @@ export function ScanModal({ vehicle, vehicles, onClose }: { vehicle: Vehicle; ve
 
   return (
     <Modal
-      title="Scan a bill or estimate"
+      title="Import a bill or estimate"
       onClose={onClose}
       footer={
         step.at === 'failed' ? (
@@ -249,13 +265,13 @@ export function ScanModal({ vehicle, vehicles, onClose }: { vehicle: Vehicle; ve
       ) : (
         <>
           <p className="small dim">
-            Photograph a mechanic’s bill, repair order or estimate (one photo per page, flat and in good light), or choose a PDF or picture you already have. The app reads the date, mileage, shop, parts, labor and prices, and you check them before anything is saved.
+            Photograph a mechanic’s bill, repair order or estimate (one photo per page, flat and in good light), or choose a PDF or picture you already have{onCsv ? ' (or a CSV spreadsheet of past services)' : ''}. The app reads the date, mileage, shop, parts, labor and prices, and you check them before anything is saved.
           </p>
           <div className="row wrap">
             <button className="btn lg" onClick={() => camera.current?.click()} disabled={busy || pages.length >= MAX_PAGES}><Camera size={18} />{pages.length ? 'Add a page' : 'Take a photo'}</button>
             <button className="btn lg" onClick={() => files.current?.click()} disabled={busy || pages.length >= MAX_PAGES}><ImagePlus size={18} />Choose file</button>
             <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
-            <input ref={files} type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+            <input ref={files} type="file" accept={onCsv ? "image/*,application/pdf,.pdf,.csv,text/csv" : "image/*,application/pdf,.pdf"} multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
           </div>
           {busy && <p className="small dim row"><Loader2 size={15} className="spin" />Preparing…</p>}
           {error && <p className="small" style={{ color: 'var(--bad)' }}>{error}</p>}
