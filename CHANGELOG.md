@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- **Manuals follow your account**: sign in on another computer, phone or browser and your car's manual is there, fully searchable. The PDF itself stays on the device you added it from; other devices show each page's text.
+
 ## 1.1.0 (December 4, 2026)
 
 - **New clean look**: a light, simpler design with less text on every screen.

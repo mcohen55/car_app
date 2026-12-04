@@ -14,7 +14,7 @@ import {
   type DiyRating, type Excerpt, type Guide, type GuideSource,
 } from '../lib/guide';
 import { pageImageUrl, preparePageImages, youtubeId } from '../lib/pageImages';
-import { searchManual, type SearchHit } from '../lib/manual';
+import { manualForVehicle, searchManual, type SearchHit } from '../lib/manual';
 import { DTC_LIBRARY } from '../data/dtcCodes';
 import type { Manual } from '../db';
 import './guides.css';
@@ -147,7 +147,7 @@ export function GuidesHome() {
   const due = useDueList(active);
   const lastScan = useLiveQuery(async () => (active ? (await db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date'))[0] : undefined), [active?.id]);
   const guides = useLiveQuery(() => (active ? db.guides.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
-  const manual = useLiveQuery(() => (active?.manualId ? db.manuals.get(active.manualId) : undefined), [active?.manualId]);
+  const manual = useLiveQuery(() => manualForVehicle(active), [active?.id, active?.manualId]);
   const [pages, setPages] = useState<SearchHit[]>([]);
 
   const query = q.trim();
@@ -388,7 +388,7 @@ export function GuideView() {
   const bySrc = new Map(g.sources.map((s) => [s.id, s]));
   const openManual = (page: number) => nav(`/manual?page=${page}`);
   const manualFor = (page: number) =>
-    manuals?.find((m) => m.uid && m.uid === saved.manualFor?.[page]) ?? manuals?.find((m) => m.id === vehicle?.manualId);
+    manuals?.find((m) => m.uid && m.uid === saved.manualFor?.[page]) ?? manuals?.find((m) => m.id === vehicle?.manualId) ?? manuals?.find((m) => m.indexed && m.vehicleId === vehicle?.id);
   const video = g.sources.find((s) => s.kind === 'video' && youtubeId(s.url));
   const videoId = video && youtubeId(video.url);
   const figures = (ids: string[]) => {
