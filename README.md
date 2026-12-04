@@ -1,4 +1,4 @@
-# Garage: car maintenance and diagnostics
+# WrenchBuddy: car maintenance and diagnostics
 
 A personal app for keeping cars healthy: live engine data from an OBD-II Bluetooth adapter, mileage and MPG tracking, a maintenance tracker built on factory intervals, trouble code lookup, and a searchable copy of your own service manual.
 
