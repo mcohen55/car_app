@@ -6,7 +6,8 @@ import { db, today, type Vehicle } from '../db';
 import { templateFor } from '../data/schedules';
 import { fuelEconomy } from '../lib/maintenance';
 import { useVehicles } from '../state/vehicle';
-import { useDueList } from '../state/useDue';
+import { useDueList, useServices } from '../state/useDue';
+import { money } from '../lib/scan';
 import { Field, Modal, fmtDate, fmtMiles } from '../components/ui';
 import { LogServiceModal } from './Maintenance';
 import type { DueStatus } from '../lib/maintenance';
@@ -188,6 +189,7 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
   const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | 'log' | null>(null);
   const due = useDueList(vehicle);
   const fills = useLiveQuery(() => db.fuel.where('vehicleId').equals(vehicle.id).toArray(), [vehicle.id]);
+  const history = useServices(vehicle.id);
   const trips = useLiveQuery(() => db.trips.where('vehicleId').equals(vehicle.id).reverse().sortBy('startedAt'), [vehicle.id]);
   const lastScan = useLiveQuery(() => db.scans.where('vehicleId').equals(vehicle.id).reverse().sortBy('date').then((s) => s[0]), [vehicle.id]);
 
@@ -254,6 +256,20 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
                 <span className="count-badge">{unknown}</span>
                 <ChevronRight size={16} className="chev" />
               </Link>
+            )}
+          </div>
+          <div className="group-title">Service history<Link to="/maintenance#history">See all</Link></div>
+          <div className="group">
+            {history?.length ? (
+              history.slice(0, 3).map((s) => (
+                <Link key={s.id} to="/maintenance#history" className="group-row">
+                  <span className="dim" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{fmtDate(s.date)}</span>
+                  <span className="one-line" style={{ flex: 1, minWidth: 0 }}>{s.itemIds.map((id) => vehicle.schedule.find((i) => i.id === id)?.name ?? id).join(', ') || s.summary || 'Repair'}</span>
+                  {s.cost != null && <span className="dim">{money(s.cost)}</span>}
+                </Link>
+              ))
+            ) : (
+              <Link to="/maintenance#history" className="group-row"><span style={{ flex: 1 }}>Nothing logged yet</span><ChevronRight size={16} className="chev" /></Link>
             )}
           </div>
         </section>
