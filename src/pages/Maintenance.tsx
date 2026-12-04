@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Download, History, Info, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, Hammer, History, Info, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
@@ -165,6 +165,7 @@ function DueRow({ d, onDone, onEdit }: { d: DueStatus; onDone: () => void; onEdi
         {d.item.manualSearch?.length ? (
           <Link className="btn ghost sm" to={`/manual?q=${encodeURIComponent(d.item.manualSearch[0])}`} title="Find in manual"><BookOpen size={15} /></Link>
         ) : null}
+        <Link className="btn ghost sm" to={`/fix/new?item=${d.item.id}`} title="How to do it yourself" aria-label={`How to do ${d.item.name} yourself`}><Hammer size={15} /></Link>
         <button className="btn ghost sm" onClick={onEdit} aria-label="Edit interval"><Pencil size={15} /></button>
         <button className="btn sm" onClick={onDone}><Check size={15} />Done</button>
       </div>

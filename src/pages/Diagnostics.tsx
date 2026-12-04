@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, BookOpen, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
+import { AlertTriangle, BookOpen, Hammer, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { explainCode, isValidCode } from '../lib/obd/dtc';
@@ -25,6 +25,7 @@ function CodeCard({ code, kind }: { code: string; kind?: 'stored' | 'pending' })
         {kind === 'pending' && <span className="pill">Pending</span>}
         <span className="spacer" />
         <button className="btn sm" onClick={() => nav(`/manual?q=${encodeURIComponent(q)}&code=${e.code}`)}><BookOpen size={15} />Find in manual</button>
+        <button className="btn sm primary" onClick={() => nav(`/fix/new?code=${e.code}`)}><Hammer size={15} />Fix it myself</button>
       </div>
       <div>
         <h3 style={{ fontSize: 17 }}>{e.title}</h3>

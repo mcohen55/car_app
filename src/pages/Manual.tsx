@@ -117,6 +117,12 @@ export default function ManualPage() {
     setHits(results);
   };
 
+  // ?page=N (from a repair guide's citation) opens that page straight away.
+  const pageParam = Number(params.get('page')) || undefined;
+  useEffect(() => {
+    if (manual && pageParam) setOpen(pageParam);
+  }, [manual?.id, pageParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     void run(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
