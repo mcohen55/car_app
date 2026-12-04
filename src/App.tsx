@@ -157,7 +157,7 @@ function Shell() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Brand />
+        <Brand to="/" />
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="nav-link">
             <Icon size={18} />
