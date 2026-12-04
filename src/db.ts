@@ -29,6 +29,8 @@ export interface Vehicle extends Synced {
   templateId: string;
   schedule: ScheduleItem[];
   manualId?: number;
+  /** Set only while the car's manual hasn't reached this device yet (see lib/sync.ts). */
+  manualUid?: string;
   createdAt: string;
 }
 
