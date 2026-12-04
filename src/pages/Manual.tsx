@@ -126,7 +126,9 @@ function PageSender({ manual }: { manual: Manual }) {
   const done = live?.done ?? sent;
   if (done === undefined) return null;
   const total = manual.pageCount;
-  if (!live?.running && !live?.error && done >= total) return null;
+  if (!live && done >= total) return null;
+  if (live && !live.running && !live.error && done >= total)
+    return <div className="banner small"><ImageUp size={18} color="var(--ok)" /><div>All {total} page pictures are in your account. They now show on your other devices.</div></div>;
   return (
     <div className="card">
       <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
