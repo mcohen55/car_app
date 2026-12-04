@@ -12,6 +12,7 @@ _Changes on the test site that aren't in the real app yet. Add a line here in ev
 - **Paint color**: choose your car's factory color when you add or edit a car.
 - **Three tabs**: Garage (with Service inside it), Drive, and Fix. Fix now searches your guides, manual pages and trouble codes in one place.
 - **Service history on the car page**: your last 3 jobs show under Up next, with See all for the full list.
+- **Your own car picture**: under Edit, upload a picture of your car and it replaces the drawing. A plain background around the car is removed.
 
 
 ## 1.0.0 (December 4, 2026)
