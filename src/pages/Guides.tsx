@@ -13,7 +13,45 @@ import {
   RATING, findExcerpts, fmtDollars, fmtMinutes, requestGuide, topicFromParams, topicKey,
   type DiyRating, type Excerpt, type Guide, type GuideSource,
 } from '../lib/guide';
+import { pageImageUrl, preparePageImages, youtubeId } from '../lib/pageImages';
+import type { Manual } from '../db';
 import './guides.css';
+
+async function manualUids(ex: Excerpt[]): Promise<Record<number, string>> {
+  const out: Record<number, string> = {};
+  for (const e of ex) {
+    const uid = e.manualId ? (await db.manuals.get(e.manualId))?.uid : undefined;
+    if (uid) out[e.page] = uid;
+  }
+  return out;
+}
+
+/** A picture of one manual page; tap to see it full size. Shows nothing if no device has drawn it yet. */
+function ManualFigure({ manual, page, label, onZoom }: { manual?: Manual; page: number; label?: string; onZoom: (url: string, page: number) => void }) {
+  const [url, setUrl] = useState<string | null>();
+  useEffect(() => {
+    let live = true;
+    if (manual) void pageImageUrl(manual, page).then((u) => live && setUrl(u));
+    return () => {
+      live = false;
+    };
+  }, [manual, page]);
+  if (!manual || url === null) return null;
+  return (
+    <button className="figure" onClick={() => url && onZoom(url, page)} disabled={!url} aria-label={`Show manual page ${label ?? page} full size`}>
+      {url ? <img src={url} alt={`Manual page ${label ?? page}`} loading="lazy" onError={() => setUrl(null)} /> : <span className="figure-loading"><Loader2 size={18} className="spin" /></span>}
+      <span className="figure-cap"><BookOpen size={11} />Manual p. {label ?? page}</span>
+    </button>
+  );
+}
+
+function Zoom({ url, page, onClose, onOpenManual }: { url: string; page: number; onClose: () => void; onOpenManual: () => void }) {
+  return (
+    <Modal wide title={`Manual page ${page}`} onClose={onClose} footer={<><button className="btn ghost" onClick={onOpenManual}><BookOpen size={15} />Open in manual</button><button className="btn primary" onClick={onClose}>Done</button></>}>
+      <div className="zoom-wrap"><img src={url} alt={`Manual page ${page}`} /></div>
+    </Modal>
+  );
+}
 
 // ---------- small pieces ----------
 
@@ -190,8 +228,12 @@ export function GuideStart() {
       const ex = excerpts ?? (await findExcerpts(active, topic));
       const { guide, usage } = await requestGuide(active, topic, ex, (t) => setSteps((s) => [...s, t]), abort.current.signal);
       const id = (await db.guides.add({
-        vehicleId: active.id, topicKey: key!, topic, guide, usage, manualPages: ex.map((e) => e.page), createdAt: new Date().toISOString(), done: [],
+        vehicleId: active.id, topicKey: key!, topic, guide, usage, manualPages: ex.map((e) => e.page), manualFor: await manualUids(ex), createdAt: new Date().toISOString(), done: [],
       } as never)) as number;
+      // Draw the cited pages while the PDF is here, so the phone can show them too.
+      const byManual = new Map<number, number[]>();
+      ex.forEach((e) => e.manualId && byManual.set(e.manualId, [...(byManual.get(e.manualId) ?? []), e.page]));
+      byManual.forEach((pages, m) => void preparePageImages(m, pages));
       nav(`/fix/${id}`, { replace: true });
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message);
@@ -260,6 +302,8 @@ export function GuideView() {
   const { vehicles } = useVehicles();
   const saved = useLiveQuery(async () => (await db.guides.get(Number(id))) ?? null, [id]);
   const [confirm, setConfirm] = useState<'delete' | 'redo'>();
+  const [zoom, setZoom] = useState<{ url: string; page: number }>();
+  const manuals = useLiveQuery(() => db.manuals.toArray(), []);
   if (saved === undefined) return null;
   if (!saved) return <div className="card"><Empty icon={<Hammer size={22} />} title="Guide not found"><Link to="/fix" className="btn primary">All guides</Link></Empty></div>;
 
@@ -267,6 +311,19 @@ export function GuideView() {
   const g = saved.guide;
   const bySrc = new Map(g.sources.map((s) => [s.id, s]));
   const openManual = (page: number) => nav(`/manual?page=${page}`);
+  const manualFor = (page: number) =>
+    manuals?.find((m) => m.uid && m.uid === saved.manualFor?.[page]) ?? manuals?.find((m) => m.id === vehicle?.manualId);
+  const video = g.sources.find((s) => s.kind === 'video' && youtubeId(s.url));
+  const videoId = video && youtubeId(video.url);
+  const figures = (ids: string[]) => {
+    const pages = [...new Set(ids.map((id) => bySrc.get(id)).filter((s) => s?.kind === 'manual' && s.page > 0).map((s) => s!.page))];
+    if (!pages.length) return null;
+    return (
+      <div className="figures">
+        {pages.slice(0, 3).map((p) => <ManualFigure key={p} manual={manualFor(p)} page={p} onZoom={(url, page) => setZoom({ url, page })} />)}
+      </div>
+    );
+  };
   const toggle = (i: number) => {
     const done = saved.done.includes(i) ? saved.done.filter((x) => x !== i) : [...saved.done, i];
     void db.guides.update(saved.id, { done });
@@ -384,6 +441,23 @@ export function GuideView() {
         </section>
       )}
 
+      {video && videoId && (
+        <section className="card">
+          <div className="card-head"><h2><PlayCircle size={17} className="h-icon" />Watch it done</h2></div>
+          <div className="video">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
+              title={video.title}
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+          <p className="small faint" style={{ marginTop: 8 }}>{video.title} · {hostOf(video.url)}. Videos may show a different year or trim, so follow the steps below where they differ.</p>
+        </section>
+      )}
+
       <section className="stack" style={{ gap: 12 }}>
         <div className="row steps-head">
           <h2>Steps</h2>
@@ -404,6 +478,7 @@ export function GuideView() {
                   <p>{s.detail}</p>
                   {s.warning && <div className="callout warn"><AlertTriangle size={15} />{s.warning}</div>}
                   {s.tip && <div className="callout info"><Lightbulb size={15} />{s.tip}</div>}
+                  {figures(s.sources)}
                   {s.sources.length > 0 && <div className="row wrap" style={{ gap: 6 }}>{s.sources.map((id) => <SourceChip key={id} src={bySrc.get(id)} onManual={openManual} />)}</div>}
                 </div>
               </li>
@@ -446,6 +521,8 @@ export function GuideView() {
           <button className="btn ghost sm danger" onClick={() => setConfirm('delete')}><Trash2 size={14} />Delete</button>
         </div>
       </footer>
+
+      {zoom && <Zoom url={zoom.url} page={zoom.page} onClose={() => setZoom(undefined)} onOpenManual={() => openManual(zoom.page)} />}
 
       {confirm && (
         <Modal

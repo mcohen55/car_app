@@ -106,6 +106,8 @@ export interface Excerpt {
   page: number;
   label?: string;
   manual?: string;
+  /** This device's id for the manual; not sent to the server. */
+  manualId?: number;
   text: string;
 }
 
@@ -134,7 +136,7 @@ export async function findExcerpts(vehicle: Vehicle, topic: GuideTopic, max = 10
   const out: Excerpt[] = [];
   for (const h of top) {
     const p = await db.manualPages.where('[manualId+page]').equals([h.manualId, h.page]).first();
-    if (p?.text && p.text.length > 40) out.push({ page: h.page, label: h.label, manual: h.manual, text: p.text.slice(0, 4000) });
+    if (p?.text && p.text.length > 40) out.push({ page: h.page, label: h.label, manual: h.manual, manualId: h.manualId, text: p.text.slice(0, 4000) });
   }
   return out.sort((a, b) => a.page - b.page);
 }
@@ -152,7 +154,7 @@ export async function requestGuide(vehicle: Vehicle, topic: GuideTopic, excerpts
     body: JSON.stringify({
       vehicle: { year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim, engine: vehicle.engine, odometer: vehicle.odometer },
       topic: { kind: topic.kind, text: topic.text, code: topic.code, details: topic.details },
-      excerpts,
+      excerpts: excerpts.map(({ manualId: _m, ...e }) => e),
     }),
     signal,
   });
