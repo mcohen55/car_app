@@ -3,8 +3,9 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleDollarSign, Clock, ExternalLink, Hammer,
-  Info, Lightbulb, Loader2, Package, PlayCircle, RefreshCw, Search, ShieldAlert, Sparkles, Store, Trash2, Wrench,
+  Info, Lightbulb, Loader2, MessageCircleQuestion, Package, PlayCircle, RefreshCw, Search, ShieldAlert, Sparkles, Store, Trash2, Wrench,
 } from 'lucide-react';
+import { AnswerRow } from './Ask';
 import { db, type SavedGuide, type Vehicle } from '../db';
 import { useVehicles, vehicleTitle } from '../state/vehicle';
 import { useDueList } from '../state/useDue';
@@ -29,7 +30,7 @@ async function manualUids(ex: Excerpt[]): Promise<Record<number, string>> {
 }
 
 /** A picture of one manual page; tap to see it full size. Shows nothing if no device has drawn it yet. */
-function ManualFigure({ manual, page, label, onZoom }: { manual?: Manual; page: number; label?: string; onZoom: (url: string, page: number) => void }) {
+export function ManualFigure({ manual, page, label, onZoom }: { manual?: Manual; page: number; label?: string; onZoom: (url: string, page: number) => void }) {
   const [url, setUrl] = useState<string | null>();
   useEffect(() => {
     let live = true;
@@ -47,7 +48,7 @@ function ManualFigure({ manual, page, label, onZoom }: { manual?: Manual; page: 
   );
 }
 
-function Zoom({ url, page, onClose, onOpenManual }: { url: string; page: number; onClose: () => void; onOpenManual: () => void }) {
+export function Zoom({ url, page, onClose, onOpenManual }: { url: string; page: number; onClose: () => void; onOpenManual: () => void }) {
   return (
     <Modal wide title={`Manual page ${page}`} onClose={onClose} footer={<><button className="btn ghost" onClick={onOpenManual}><BookOpen size={15} />Open in manual</button><button className="btn primary" onClick={onClose}>Done</button></>}>
       <div className="zoom-wrap"><img src={url} alt={`Manual page ${page}`} /></div>
@@ -147,6 +148,7 @@ export function GuidesHome() {
   const due = useDueList(active);
   const lastScan = useLiveQuery(async () => (active ? (await db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date'))[0] : undefined), [active?.id]);
   const guides = useLiveQuery(() => (active ? db.guides.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
+  const answers = useLiveQuery(() => (active ? db.answers.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
   const manual = useLiveQuery(() => manualForVehicle(active), [active?.id, active?.manualId]);
   const [pages, setPages] = useState<SearchHit[]>([]);
 
@@ -189,7 +191,7 @@ export function GuidesHome() {
       <h1>Fix</h1>
       <form onSubmit={go} className="search-field">
         <Search size={18} />
-        <input aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Problem, code or part" maxLength={300} />
+        <input aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question, or a problem, code or part" maxLength={300} />
       </form>
 
       {query ? (
@@ -228,7 +230,27 @@ export function GuidesHome() {
               </div>
             </section>
           )}
-          <button className="btn lg new-guide" onClick={() => go()}><Sparkles size={18} />New guide for “{query}”</button>
+          <section className="section">
+            <div className="group-title">Ask AI</div>
+            <div className="group">
+              <Link to={`/ask?q=${encodeURIComponent(query)}`} className="group-row">
+                <MessageCircleQuestion size={20} color="var(--accent)" style={{ flex: 'none' }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block' }}>Ask this question</span>
+                  <span className="row-sub">A quick answer with the manual pages and links it used</span>
+                </span>
+                <ChevronRight size={16} className="chev" />
+              </Link>
+              <button className="group-row" onClick={() => go()}>
+                <Sparkles size={20} color="var(--accent)" style={{ flex: 'none' }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block' }}>Write a repair guide</span>
+                  <span className="row-sub">Step-by-step, with tools, parts and how hard it is</span>
+                </span>
+                <ChevronRight size={16} className="chev" />
+              </button>
+            </div>
+          </section>
         </>
       ) : (
         <>
@@ -257,7 +279,14 @@ export function GuidesHome() {
             </section>
           )}
           {guideHits.length > 0 && <section className="section"><div className="group-title">Guides</div><div className="group">{guideHits.map(guideRow)}</div></section>}
+          {(answers?.length ?? 0) > 0 && (
+            <section className="section">
+              <div className="group-title">Questions<Link to="/ask">See all</Link></div>
+              <div className="group">{answers!.slice(0, 3).map((a) => <AnswerRow key={a.id} a={a} />)}</div>
+            </section>
+          )}
           <div className="group">
+            <Link to="/ask" className="group-row"><span style={{ flex: 1 }}>Ask about your car</span><ChevronRight size={16} className="chev" /></Link>
             <Link to="/diagnostics" className="group-row"><span style={{ flex: 1 }}>Trouble codes</span><ChevronRight size={16} className="chev" /></Link>
             <Link to="/manual" className="group-row"><span style={{ flex: 1 }}>Manual</span>{manual && <span className="dim small">{manual.pageCount} pages</span>}<ChevronRight size={16} className="chev" /></Link>
           </div>

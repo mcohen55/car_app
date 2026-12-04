@@ -210,6 +210,7 @@ const ORDER: Record<SyncKind, number> = {
   scans: 2,
   manualPages: 3,
   guides: 2,
+  answers: 2,
 };
 
 async function pull(userId: string): Promise<number> {

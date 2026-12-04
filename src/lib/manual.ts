@@ -70,7 +70,11 @@ export interface SearchHit {
   matched: string[];
 }
 
-const STOP = new Set(['the', 'a', 'an', 'of', 'to', 'and', 'for', 'on', 'in', 'how', 'do', 'i', 'my', 'is', 'what', 'with']);
+const STOP = new Set([
+  'the', 'a', 'an', 'of', 'to', 'and', 'for', 'on', 'in', 'how', 'do', 'i', 'my', 'is', 'what', 'with',
+  // question words, so a typed question searches on what it's about
+  'does', 'much', 'many', 'can', 'should', 'where', 'when', 'why', 'which', 'it', 'me', 'are', 'there', 'this', 'that', 'need', 'use', 'take', 'car',
+]);
 
 export function tokenize(q: string): string[] {
   return q

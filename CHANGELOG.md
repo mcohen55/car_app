@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- **Ask about your car**: type any question about your Explorer or CR-V ("what oil does it take?", "what does this light mean?") and get a plain answer from your own manual plus trusted sites, with the manual pages and links it used. Find it under Fix or on your car's page. Answers are saved to your account.
+
 ## 1.2.1 (December 4, 2026)
 
 - **Manual pictures send themselves**: open the app once on the computer that has your manual PDFs and every page's picture is sent to your account in the background, no button needed.
