@@ -121,6 +121,8 @@ export interface SavedGuide extends Synced {
   usage?: import('./lib/guide').GuideUsage;
   /** Manual pages that were sent, so citations can open them. */
   manualPages: number[];
+  /** Which manual (by uid) each of those pages came from. */
+  manualFor?: Record<number, string>;
   createdAt: string;
   /** Indexes of steps ticked off. */
   done: number[];
