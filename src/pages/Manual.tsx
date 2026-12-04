@@ -137,8 +137,8 @@ function PageSender({ manual }: { manual: Manual }) {
           <b>Pictures for your phone</b>
           <div className="small dim">
             {live?.running
-              ? `Sending page ${done} of ${total}. Keep this tab open; you can stop and pick up later.`
-              : `${done} of ${total} pages sent. Send the rest so diagrams show on your other devices.`}
+              ? `Sending page ${done} of ${total} in the background. It carries on whenever the app is open on this computer.`
+              : `${done} of ${total} pages sent. The rest send by themselves whenever the app is open here.`}
           </div>
           {(live?.running || done > 0) && <div className="bar" style={{ marginTop: 8 }}><i style={{ width: `${(done / total) * 100}%` }} /></div>}
           {live?.error && <div className="small" style={{ color: 'var(--bad)', marginTop: 6 }}>{live.error}</div>}

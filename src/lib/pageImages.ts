@@ -179,6 +179,24 @@ export async function sendAllPages(manual: Manual): Promise<void> {
   }
 }
 
+/**
+ * On the device that has a manual's PDF, send any missing page pictures in the background, one manual at a time.
+ * Started once the app opens, so the owner never has to press anything.
+ */
+let autoStarted = false;
+export async function autoSendPictures(): Promise<void> {
+  if (autoStarted) return;
+  autoStarted = true;
+  await new Promise((r) => setTimeout(r, 5000)); // let sign-in and sync settle first
+  const manuals = (await db.manuals.toArray()).filter((m) => m.file && m.indexed && m.uid);
+  manuals.sort((a, b) => b.pageCount - a.pageCount);
+  for (const m of manuals) {
+    if ((await countSent(m).catch(() => m.pageCount)) >= m.pageCount) continue;
+    await sendAllPages(m);
+    if (progress.get(m.id)?.error) break; // e.g. storage full; the Manual screen shows why
+  }
+}
+
 /** Make pictures of a guide's manual pages now, while the PDF is here, so the phone has them later. */
 export async function preparePageImages(manualId: number, pages: number[]) {
   const manual = await db.manuals.get(manualId);
