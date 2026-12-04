@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- **Manual pictures on every device**: on the computer that has the manual PDF, open Manual and choose **Send pictures**. Every page's picture, diagrams included, then shows on your phone and other devices, with the text a tap away.
+
 ## 1.1.2 (December 4, 2026)
 
 - **Pictures for your two cars**: the Explorer and CR-V now show your blue pictures.
