@@ -7,6 +7,10 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 1.1.2 (December 4, 2026)
+
+- **Pictures for your two cars**: the Explorer and CR-V now show your blue pictures.
+
 ## 1.1.1 (December 4, 2026)
 
 - **Manuals follow your account**: sign in on another computer, phone or browser and your car's manual is there, fully searchable. The PDF itself stays on the device you added it from; other devices show each page's text.
