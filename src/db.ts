@@ -28,17 +28,38 @@ export interface Vehicle extends Synced {
   createdAt: string;
 }
 
+/** One line of a scanned bill or estimate. */
+export interface LineItem {
+  description: string;
+  category: 'part' | 'labor' | 'fluid' | 'fee' | 'tax' | 'discount' | 'other';
+  partNumber?: string;
+  quantity?: number;
+  amount?: number;
+}
+
 export interface ServiceRecord extends Synced {
   id: number;
   vehicleId: number;
   date: string;
+  /** 0 when unknown (estimates often have no mileage). */
   odometer: number;
   itemIds: string[];
   minderCode?: string;
   cost?: number;
   shop?: string;
   notes?: string;
+  /** 'estimate' = a saved quote for work not done yet. Missing = work that was done. */
+  status?: 'estimate';
+  /** Plain-English one-liner, shown when the work isn't on the schedule. */
+  summary?: string;
+  lineItems?: LineItem[];
+  documentNumber?: string;
+  /** How the record was entered. */
+  source?: 'scan';
 }
+
+/** Done work only; saved estimates are kept in the same table but never count as maintenance. */
+export const isDone = (s: ServiceRecord) => s.status !== 'estimate';
 
 export interface FuelLog extends Synced {
   id: number;
