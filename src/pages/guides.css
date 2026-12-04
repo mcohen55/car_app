@@ -1,0 +1,112 @@
+/* Repair guides. Uses the app's colour tokens: --ok easy, --info moderate, --warn advanced, --bad shop. */
+.back { align-self: flex-start; margin-left: -8px; }
+
+/* home */
+.ask .ask-row { margin-top: 10px; align-items: stretch; }
+.ask .ask-input { height: 50px; padding-left: 42px; font-size: 16px; }
+.chip-link {
+  display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--bg-elev-2); font-size: 13px; font-weight: 600; text-decoration: none; color: var(--text);
+}
+.chip-link:hover { border-color: var(--accent); }
+.guide-row { text-decoration: none; color: inherit; }
+.guide-row:hover { background: color-mix(in srgb, var(--bg-elev-2) 60%, transparent); }
+@media (max-width: 640px) {
+  .ask .ask-row { flex-direction: column; }
+  .guide-row .pill { display: none; }
+}
+
+/* start */
+.start-card { max-width: 720px; }
+.progress-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.progress-steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.progress-steps li svg { flex: none; margin-top: 2px; }
+.progress-steps li.done { color: var(--text-dim); }
+.progress-steps li.done svg { color: var(--ok); }
+.progress-steps li.now { font-weight: 600; }
+.progress-steps li.now svg { color: var(--accent); }
+
+/* guide */
+.guide { display: flex; flex-direction: column; gap: 18px; max-width: 900px; }
+.guide .lead { font-size: 16px; max-width: 70ch; }
+.guide ul.tight { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.h-icon { vertical-align: -3px; margin-right: 8px; color: var(--text-dim); }
+
+.wrenches { display: inline-flex; gap: 1px; }
+.wrenches svg { color: color-mix(in srgb, currentColor 25%, transparent); }
+.wrenches svg.on { color: currentColor; }
+
+.rating-card { --tone: var(--info); border-color: color-mix(in srgb, var(--tone) 40%, var(--line)); background: color-mix(in srgb, var(--tone) 6%, var(--bg-elev)); }
+.rating-card.tone-ok { --tone: var(--ok); }
+.rating-card.tone-warn { --tone: var(--warn); }
+.rating-card.tone-bad { --tone: var(--bad); }
+.rating-head { display: flex; align-items: center; gap: 14px; color: var(--tone); }
+.rating-label { font-size: 22px; font-weight: 750; letter-spacing: -0.01em; }
+.rating-head .small { color: var(--text-dim); }
+.rating-body { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; margin-top: 16px; }
+.meters { display: flex; flex-direction: column; gap: 10px; }
+.meter .segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 4px; }
+.meter .segs i { height: 6px; border-radius: 3px; background: var(--bg-elev-2); }
+.meter .segs i.on { background: var(--ok); }
+.meter .segs.warn i.on { background: var(--warn); }
+.meter .segs.bad i.on { background: var(--bad); }
+
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.fact { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--bg-elev); border: 1px solid var(--line); }
+.fact-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-elev-2); color: var(--text-dim); flex: none; }
+.fact-value { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+.banner.stacked { flex-direction: column; gap: 8px; }
+.banner.stacked ul { font-size: 14px; }
+
+.kit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.kit li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid var(--line); }
+.kit li:first-child { border-top: 0; padding-top: 0; }
+.pill.tiny { height: 19px; font-size: 11px; margin-left: 8px; vertical-align: 1px; }
+
+.specs { width: 100%; border-collapse: collapse; font-size: 14px; }
+.specs td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.specs tr:first-child td { border-top: 0; }
+.specs td:nth-child(2) { font-weight: 650; white-space: nowrap; }
+.specs td:last-child { text-align: right; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.step { display: flex; gap: 14px; align-items: flex-start; }
+.step-check {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 2px solid var(--line); background: var(--bg-elev-2); font-weight: 700; font-size: 15px; color: var(--text);
+}
+.step-check:hover { border-color: var(--ok); }
+.step.done .step-check { background: var(--ok); border-color: var(--ok); color: #06140d; }
+.step.done .step-body h3, .step.done .step-body > p { color: var(--text-dim); }
+.step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.step-body h3 { font-size: 16px; margin-top: 6px; }
+.step-body p { font-size: 15px; line-height: 1.55; }
+.callout { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 9px 11px; border-radius: 10px; }
+.callout svg { flex: none; margin-top: 2px; }
+.callout.warn { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.callout.warn svg { color: var(--warn); }
+.callout.info { background: color-mix(in srgb, var(--info) 9%, transparent); }
+.callout.info svg { color: var(--info); }
+
+.src-chip, .link-btn {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-dim);
+  background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; text-decoration: none;
+}
+.src-chip:hover { color: var(--text); border-color: var(--text-faint); }
+.link-btn { border: 0; padding: 0; font-size: 14px; color: var(--text); text-align: left; }
+.link-btn:hover { text-decoration: underline; }
+.link-btn svg { flex: none; color: var(--text-dim); }
+
+.guide-foot { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+
+@media (max-width: 820px) {
+  .rating-body { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .step { gap: 10px; }
+  .step.card { padding: 14px; }
+  .fact { padding: 12px; gap: 10px; }
+  .fact-icon { display: none; }
+}
