@@ -134,6 +134,14 @@ export default function ManualPage() {
             </div>
             <button className="btn primary" type="submit">Search</button>
           </form>
+          {manual.textPages !== undefined && manual.textPages < manual.pageCount * 0.2 && (
+            <div className="banner warn">
+              <Info size={18} color="var(--warn)" />
+              <div className="small">
+                Only {manual.textPages} of {manual.pageCount} pages have text the app can read. This PDF is probably scanned images, so search will miss most of it. A text-based copy of the manual will work much better.
+              </div>
+            </div>
+          )}
           {code && <div className="banner"><Info size={18} color="var(--info)" /><div className="small">Showing manual pages for trouble code <b className="mono">{code}</b>.</div></div>}
           {hits && (hits.length ? (
             <div className="card">

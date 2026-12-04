@@ -69,6 +69,8 @@ export interface Manual {
   pageCount: number;
   addedAt: string;
   indexed: boolean;
+  /** Pages with real text. Near zero means a scanned (image-only) PDF. */
+  textPages?: number;
 }
 
 export interface ManualPage {

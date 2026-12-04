@@ -6,12 +6,25 @@ export async function indexManual(manualId: number, file: Blob, onProgress?: (do
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  // Read the file in slices instead of loading it all into memory, so very large
+  // manuals (factory service manuals can be close to 1 GB) don't crash the tab.
+  class BlobRange extends pdfjs.PDFDataRangeTransport {
+    requestDataRange(begin: number, end: number) {
+      void file
+        .slice(begin, end)
+        .arrayBuffer()
+        .then((buf) => this.onDataRange(begin, new Uint8Array(buf)));
+    }
+  }
+  const head = new Uint8Array(await file.slice(0, Math.min(file.size, 65536)).arrayBuffer());
+  const range = new BlobRange(file.size, head);
+  const task = pdfjs.getDocument({ range, rangeChunkSize: 1 << 20, disableAutoFetch: true, disableStream: true });
   const doc = await task.promise;
   await db.manuals.update(manualId, { pageCount: doc.numPages });
   await db.manualPages.where('manualId').equals(manualId).delete();
 
   let batch: ManualPage[] = [];
+  let textPages = 0;
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
@@ -20,6 +33,7 @@ export async function indexManual(manualId: number, file: Blob, onProgress?: (do
       .join('')
       .replace(/[ \t]+/g, ' ')
       .trim();
+    if (text.length > 40) textPages++;
     batch.push({ manualId, page: i, text });
     if (batch.length >= 25 || i === doc.numPages) {
       await db.manualPages.bulkAdd(batch);
@@ -28,7 +42,7 @@ export async function indexManual(manualId: number, file: Blob, onProgress?: (do
     }
     page.cleanup();
   }
-  await db.manuals.update(manualId, { indexed: true });
+  await db.manuals.update(manualId, { indexed: true, textPages });
   await task.destroy();
 }
 
