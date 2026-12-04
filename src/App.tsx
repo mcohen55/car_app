@@ -5,6 +5,7 @@ import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
 import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
 import { Modal, fmtDate } from './components/ui';
+import { autoSendPictures } from './lib/pageImages';
 import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles } from './state/vehicle';
@@ -159,6 +160,9 @@ function AccountButton() {
 }
 
 function Shell() {
+  useEffect(() => {
+    void autoSendPictures();
+  }, []);
   return (
     <div className="shell">
       <aside className="sidebar">
