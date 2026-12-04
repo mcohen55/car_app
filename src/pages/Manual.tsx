@@ -57,7 +57,7 @@ function Viewer({ manual, page, onClose }: { manual: Manual; page: number; onClo
   const url = useMemo(() => URL.createObjectURL(manual.file), [manual.file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   return (
-    <Modal wide title={`${manual.name} · page ${page}`} onClose={onClose}>
+    <Modal wide title={`${manual.name} · PDF page ${page}`} onClose={onClose}>
       <div className="row" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)' }}>
         <span className="small dim">If the page doesn’t appear, open it in a new tab.</span>
         <span className="spacer" />
@@ -130,7 +130,7 @@ export default function ManualPage() {
           >
             <div style={{ position: 'relative', flex: 1 }}>
               <Search size={16} className="faint" style={{ position: 'absolute', left: 12, top: 12 }} />
-              <input className="input" style={{ paddingLeft: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “front caliper bolt torque” or “replace thermostat”" autoFocus />
+              <input className="input" style={{ paddingLeft: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “thermostat replacement”, “spark plug torque” or a page like 19-14" autoFocus />
             </div>
             <button className="btn primary" type="submit">Search</button>
           </form>
@@ -148,8 +148,11 @@ export default function ManualPage() {
               <div className="list">
                 {hits.map((h) => (
                   <button key={h.page} className="list-item" style={{ background: 'none', border: 0, borderTop: '1px solid var(--line)', textAlign: 'left', cursor: 'pointer', width: '100%' }} onClick={() => setOpen(h.page)}>
-                    <span className="code-chip" style={{ fontSize: 12, minWidth: 64, textAlign: 'center' }}>p. {h.page}</span>
-                    <span className="small" style={{ flex: 1 }}><Highlight text={h.snippet} terms={terms} /></span>
+                    <span className="code-chip" style={{ fontSize: 12, minWidth: 64, textAlign: 'center' }} title={`PDF page ${h.page}`}>{h.label ?? `p. ${h.page}`}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {h.title && <span style={{ display: 'block', fontWeight: 600, marginBottom: 2 }}>{h.title}</span>}
+                      <span className="small dim"><Highlight text={h.snippet} terms={terms} /></span>
+                    </span>
                   </button>
                 ))}
               </div>

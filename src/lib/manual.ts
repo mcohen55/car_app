@@ -48,6 +48,9 @@ export async function indexManual(manualId: number, file: Blob, onProgress?: (do
 
 export interface SearchHit {
   page: number;
+  /** The page number printed in the manual itself, like "19-14". */
+  label?: string;
+  title?: string;
   score: number;
   snippet: string;
   matched: string[];
@@ -63,7 +66,34 @@ export function tokenize(q: string): string[] {
 }
 
 /** Rank pages by term hits, with a bonus for the exact phrase and for pages that look like spec tables. */
+/** Service manuals print section-style page numbers ("19-14") in the footer or header. */
+export function pageLabel(text: string): string | undefined {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const l of [...lines.slice(-3).reverse(), ...lines.slice(0, 2)]) {
+    const m = l.match(/^(\d{1,2}-\d{1,3})$/);
+    if (m) return m[1];
+  }
+  return undefined;
+}
+
+/** First non-trivial lines of a page, which on service manual pages are the section and procedure titles. */
+export function pageTitle(text: string): string {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 3 && /[a-z]{3}/i.test(l))
+    .slice(0, 2)
+    .join(' · ')
+    .slice(0, 120);
+}
+
 export function rankPages(pages: { page: number; text: string }[], query: string, limit = 20): SearchHit[] {
+  // "page 19-34" or just "19-34" jumps to the page with that printed number.
+  const ref = query.trim().match(/^(?:page\s+)?(\d{1,2}-\d{1,3})$/i);
+  if (ref) {
+    const hit = pages.find((p) => pageLabel(p.text) === ref[1]);
+    if (hit) return [{ page: hit.page, label: ref[1], title: pageTitle(hit.text), score: 100, matched: [], snippet: hit.text.slice(0, 220).replace(/\s+/g, ' ') }];
+  }
   const terms = tokenize(query);
   if (!terms.length) return [];
   const phrase = query.trim().toLowerCase();
@@ -89,8 +119,14 @@ export function rankPages(pages: { page: number; text: string }[], query: string
     if (!matched.length) continue;
     score *= matched.length / terms.length; // reward pages that match every term
     if (terms.length > 1 && lower.includes(phrase)) score += 6;
-    if (wantsSpec && /n·m|nm\b|ft·lbf|ft-lb|lbf·ft|kgf/i.test(p.text)) score += 2;
-    hits.push({ page: p.page, score, matched, snippet: makeSnippet(p.text, matched) });
+    if (wantsSpec && /n·m|nm\b|n-m|ft·lbf|ft-lb|lbf·ft|kgf/i.test(p.text)) score += 2;
+    // Terms in the page heading mean the page is about this, not just mentioning it.
+    const title = pageTitle(p.text);
+    const head = title.toLowerCase();
+    score += 2.5 * terms.filter((t) => head.includes(t)).length;
+    // Contents and index pages are lists of dotted leaders; push them down.
+    if ((p.text.match(/\.{5,}/g) ?? []).length >= 5) score *= 0.5;
+    hits.push({ page: p.page, label: pageLabel(p.text), title, score, matched, snippet: makeSnippet(p.text, matched) });
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
 }

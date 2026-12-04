@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, computeDue, fuelEconomy, sortByUrgency } from './maintenance';
 import { parseMinderCode, templateFor } from '../data/schedules';
-import { rankPages } from './manual';
+import { pageLabel, rankPages } from './manual';
 
 const oil = { id: 'oil', name: 'Oil', category: 'Engine' as const, intervalMiles: 10000, intervalMonths: 12 };
 
@@ -92,5 +92,25 @@ describe('manual search', () => {
   });
   it('returns nothing for stop words only', () => {
     expect(rankPages(pages, 'how to the')).toEqual([]);
+  });
+});
+
+describe('service manual page labels and headings', () => {
+  const pages = [
+    { page: 10, text: 'Brakes\nContents\nFront Brake Pad Inspection and Replacement ........ 19-12\nFront Brake Caliper ........ 19-16\nRear Brake ........ 19-20\nParking ........ 19-30\nHose ........ 19-34\n\n19-1\n' },
+    { page: 25, text: 'Conventional Brake Components\nFront Brake Caliper Replacement\n1. Remove the caliper bolts. Torque 108 N-m.\n\n19-16\n' },
+    { page: 40, text: 'Suspension\nKnuckle Replacement\nRemove the brake caliper and hang it.\n\n18-20\n' },
+  ];
+  it('reads printed page numbers', () => {
+    expect(pageLabel(pages[1].text)).toBe('19-16');
+  });
+  it('jumps to a printed page number', () => {
+    expect(rankPages(pages, 'page 19-16')[0].page).toBe(25);
+    expect(rankPages(pages, '18-20')[0].page).toBe(40);
+  });
+  it('ranks the procedure page above the contents page', () => {
+    const hits = rankPages(pages, 'front brake caliper replacement');
+    expect(hits[0].page).toBe(25);
+    expect(hits[0].title).toMatch(/Caliper Replacement/);
   });
 });
