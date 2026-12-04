@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, ExternalLink, FileUp, Info, Search, Trash2 } from 'lucide-react';
+import { BookOpen, ExternalLink, FileUp, ImageUp, Info, Search, Trash2 } from 'lucide-react';
+import { countSent, pageImageUrl, sendAllPages, sendProgress, stopSending } from '../lib/pageImages';
 import { db, type Manual, type Vehicle } from '../db';
 import { indexManual, manualForVehicle, searchManual, tokenize, type SearchHit } from '../lib/manual';
 import { useVehicles, vehicleTitle } from '../state/vehicle';
@@ -69,10 +70,20 @@ function PdfViewer({ manual, file, page, onClose }: { manual: Manual; file: Blob
   );
 }
 
-/** On a device that doesn't have the PDF, show the page's text, which syncs. */
+/** On a device that doesn't have the PDF, show the page's picture (when the PDF's device has sent it) and its text, which syncs. */
 function TextViewer({ manual, page, onClose }: { manual: Manual; page: number; onClose: () => void }) {
   const [p, setP] = useState(page);
   const text = useLiveQuery(() => db.manualPages.where('[manualId+page]').equals([manual.id, p]).first().then((r) => r?.text ?? ''), [manual.id, p]);
+  const [img, setImg] = useState<{ page: number; url: string | null }>();
+  const [showText, setShowText] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void pageImageUrl(manual, p).then((url) => live && setImg({ page: p, url }));
+    return () => {
+      live = false;
+    };
+  }, [manual, p]);
+  const picture = img?.page === p ? img.url : undefined;
   return (
     <Modal
       wide
@@ -85,11 +96,58 @@ function TextViewer({ manual, page, onClose }: { manual: Manual; page: number; o
         </>
       }
     >
-      <div className="banner small" style={{ margin: 14 }}>
-        The PDF is on the device you added it from, so this shows the page’s text. Pictures and diagrams are in the PDF.
+      <div style={{ overflow: 'auto', flex: 1 }}>
+        {picture && (
+          <a href={picture} target="_blank" rel="noreferrer" title="Open full size">
+            <img src={picture} alt={`Page ${p}`} style={{ display: 'block', width: '100%', height: 'auto', background: '#fff' }} />
+          </a>
+        )}
+        {picture && (
+          <div style={{ padding: '10px 18px' }}>
+            <button className="btn sm" onClick={() => setShowText(!showText)}>{showText ? 'Hide text' : 'Show text'}</button>
+          </div>
+        )}
+        {(!picture || showText) && (
+          <pre className="manual-text">{text || (text === '' ? 'No text on this page (it may be a diagram).' : 'Loading…')}</pre>
+        )}
       </div>
-      <pre className="manual-text">{text || (text === '' ? 'No text on this page (it may be a diagram).' : 'Loading…')}</pre>
     </Modal>
+  );
+}
+
+/** On the device that has the PDF: send a picture of every page to the account, so phones show the diagrams too. */
+function PageSender({ manual }: { manual: Manual }) {
+  const all = useSyncExternalStore(sendProgress.subscribe, sendProgress.get);
+  const live = all.get(manual.id);
+  const [sent, setSent] = useState<number>();
+  useEffect(() => {
+    void countSent(manual).then(setSent).catch(() => undefined);
+  }, [manual]);
+  const done = live?.done ?? sent;
+  if (done === undefined) return null;
+  const total = manual.pageCount;
+  if (!live?.running && !live?.error && done >= total) return null;
+  return (
+    <div className="card">
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+        <ImageUp size={20} color="var(--info)" />
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <b>Pictures for your phone</b>
+          <div className="small dim">
+            {live?.running
+              ? `Sending page ${done} of ${total}. Keep this tab open; you can stop and pick up later.`
+              : `${done} of ${total} pages sent. Send the rest so diagrams show on your other devices.`}
+          </div>
+          {(live?.running || done > 0) && <div className="bar" style={{ marginTop: 8 }}><i style={{ width: `${(done / total) * 100}%` }} /></div>}
+          {live?.error && <div className="small" style={{ color: 'var(--bad)', marginTop: 6 }}>{live.error}</div>}
+        </div>
+        {live?.running ? (
+          <button className="btn" onClick={() => stopSending(manual.id)}>Stop</button>
+        ) : (
+          <button className="btn primary" onClick={() => void sendAllPages(manual)}>{done > 0 ? 'Send the rest' : 'Send pictures'}</button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -173,6 +231,7 @@ export default function ManualPage() {
               </div>
             </div>
           )}
+          {manual.file && <PageSender manual={manual} />}
           {code && <div className="banner"><Info size={18} color="var(--info)" /><div className="small">Showing manual pages for trouble code <b className="mono">{code}</b>.</div></div>}
           {hits && (hits.length ? (
             <div className="card">

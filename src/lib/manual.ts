@@ -7,7 +7,7 @@ export async function manualForVehicle(vehicle?: Pick<Vehicle, 'id' | 'manualId'
   const linked = vehicle.manualId ? await db.manuals.get(vehicle.manualId) : undefined;
   if (linked) return linked;
   const own = (await db.manuals.where('vehicleId').equals(vehicle.id).toArray()).filter((m) => m.indexed);
-  own.sort((a, b) => b.pageCount - a.pageCount || (b.addedAt ?? '').localeCompare(a.addedAt ?? ''));
+  own.sort((a, b) => b.pageCount - a.pageCount || Number(!!b.file) - Number(!!a.file) || (b.addedAt ?? '').localeCompare(a.addedAt ?? ''));
   return own[0];
 }
 
