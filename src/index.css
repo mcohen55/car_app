@@ -102,7 +102,7 @@ p { margin: 0; }
   .content { padding: 18px 16px 96px; gap: 18px; }
   h1 { font-size: 22px; }
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
     background: color-mix(in srgb, var(--bg-elev) 92%, transparent); backdrop-filter: blur(12px);
     border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));

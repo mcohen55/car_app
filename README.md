@@ -9,6 +9,16 @@ A personal app for keeping cars healthy: live engine data from an OBD-II Bluetoo
 - **Maintenance**: factory schedules for the 2016–2019 Ford Explorer and the 2007–2011 Honda CR-V (with Maintenance Minder codes like `B12`), plus a general schedule for other cars. Every interval is editable.
 - **Diagnostics**: reads stored and pending codes, explains them in plain English, shows emissions readiness, clears codes, and links each code to the matching pages of your manual.
 - **Manual**: upload a PDF; every page is indexed on the device for search.
+- **Fix it**: step-by-step DIY repair guides for a trouble code, a maintenance item or a problem you type. Each guide is written by Claude from the matching pages of your manual plus web search, with a DIY rating (Easy, Moderate, Advanced, Shop recommended), time, tools, parts, specs, safety notes and sources. Guides are saved to your account.
+
+### Repair guides setup
+
+Guides are written by the server function `api/guide.ts` on Vercel, so the API key never reaches the browser. In the Vercel project's Environment Variables set:
+
+- `ANTHROPIC_API_KEY`: an Anthropic API key (console.anthropic.com).
+- `GUIDE_ALLOWED_EMAILS`: comma-separated sign-in emails allowed to create guides (each costs roughly $0.30).
+
+The `records` table must accept the `guides` kind (`supabase/migrations/20261204_allow_guides_kind.sql`).
 
 All data is stored on the device (IndexedDB). Nothing is sent to a server.
 
@@ -32,5 +42,4 @@ Factory service manuals are copyrighted. The app does not ship any manual; you a
 ## Roadmap
 
 1. iPhone app (Capacitor wrapper with a native BLE plugin) so live data works on the phone.
-2. Short step-by-step repair guides written from the matching manual pages, with page citations.
-3. Reminders, cloud sync between phone and computer, and Ford/Honda enhanced codes.
+2. Reminders, cloud sync between phone and computer, and Ford/Honda enhanced codes.

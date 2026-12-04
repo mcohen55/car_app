@@ -1,6 +1,7 @@
 {
+  "rewrites": [{ "source": "/((?!assets/|api/).*)", "destination": "/index.html" }],
   "functions": {
+    "api/guide.ts": { "maxDuration": 300 },
     "api/scan-document.ts": { "maxDuration": 120 }
-  },
-  "rewrites": [{ "source": "/((?!assets/|api/).*)", "destination": "/index.html" }]
+  }
 }

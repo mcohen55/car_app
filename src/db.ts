@@ -111,6 +111,21 @@ export interface ManualPage extends Synced {
   text: string;
 }
 
+export interface SavedGuide extends Synced {
+  id: number;
+  vehicleId: number;
+  /** See topicKey() in lib/guide.ts. */
+  topicKey: string;
+  topic: import('./lib/guide').GuideTopic;
+  guide: import('./lib/guide').Guide;
+  usage?: import('./lib/guide').GuideUsage;
+  /** Manual pages that were sent, so citations can open them. */
+  manualPages: number[];
+  createdAt: string;
+  /** Indexes of steps ticked off. */
+  done: number[];
+}
+
 export const db = new Dexie('garage') as Dexie & {
   vehicles: EntityTable<Vehicle, 'id'>;
   services: EntityTable<ServiceRecord, 'id'>;
@@ -119,6 +134,7 @@ export const db = new Dexie('garage') as Dexie & {
   scans: EntityTable<DtcScan, 'id'>;
   manuals: EntityTable<Manual, 'id'>;
   manualPages: EntityTable<ManualPage, 'id'>;
+  guides: EntityTable<SavedGuide, 'id'>;
   tombstones: EntityTable<Tombstone, 'key'>;
   meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
@@ -131,7 +147,7 @@ export interface Tombstone {
   at: string;
 }
 
-export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages'] as const;
+export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages', 'guides'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
 /** A stable id from a row's natural key, so the same car or record added on two devices before sync merges into one. */
@@ -162,6 +178,8 @@ export function naturalKey(kind: SyncKind, row: Record<string, unknown>, parentU
       return `${row.name}|${row.pageCount}`;
     case 'manualPages':
       return `${parentUid}|${row.page}`;
+    case 'guides':
+      return `${parentUid}|${row.topicKey}`;
   }
 }
 
@@ -224,6 +242,8 @@ db.version(2)
       r.dirty = 1;
     });
   });
+
+db.version(3).stores({ guides: '++id, vehicleId, topicKey, createdAt, uid, dirty' });
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
