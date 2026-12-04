@@ -7,6 +7,11 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- **New clean look**: a light, simpler design with less text on every screen.
+- **Your garage is the home screen**: your cars are drawn in their own paint color. Tap one to pick it, then open it.
+- **Paint color**: choose your car's factory color when you add or edit a car.
+- **Three tabs**: Garage (with Service inside it), Drive, and Fix. Fix now searches your guides, manual pages and trouble codes in one place.
+
 
 ## 1.0.0 (December 4, 2026)
 

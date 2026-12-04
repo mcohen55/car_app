@@ -1,14 +1,15 @@
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { BookOpen, Car, Cloud, CloudOff, Gauge as GaugeIcon, Hammer, LogOut, RefreshCw, ScanLine, Wrench } from 'lucide-react';
+import { Car, ChevronLeft, Gauge as GaugeIcon, LogOut, RefreshCw, Wrench } from 'lucide-react';
 import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
 import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
-import { Modal, fmtDate, useIsPhone } from './components/ui';
+import { Modal, fmtDate } from './components/ui';
 import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
-import { VehicleProvider, useVehicles, vehicleTitle } from './state/vehicle';
+import { VehicleProvider, useVehicles } from './state/vehicle';
 import GaragePage from './pages/Garage';
+import HomePage from './pages/Home';
 import { Brand } from './components/Brand';
 import { TestSiteBanner, WhatsNewModal } from './components/WhatsNew';
 import { shortVersionLabel, versionLabel } from './lib/release';
@@ -18,59 +19,57 @@ import DiagnosticsPage from './pages/Diagnostics';
 import ManualPage from './pages/Manual';
 import { GuideStart, GuideView, GuidesHome } from './pages/Guides';
 
+/** Three tabs. Each owns the pages under it, so the right tab stays lit. */
 const NAV = [
-  { to: '/', label: 'Garage', icon: Car, end: true },
-  { to: '/dashboard', label: 'Live', icon: GaugeIcon },
-  { to: '/maintenance', label: 'Maintenance', short: 'Service', icon: Wrench },
-  { to: '/diagnostics', label: 'Diagnostics', short: 'Codes', icon: ScanLine },
-  { to: '/fix', label: 'Fix it', icon: Hammer },
-  { to: '/manual', label: 'Manual', icon: BookOpen },
+  { to: '/', label: 'Garage', icon: Car, owns: ['/', '/car', '/maintenance'] },
+  { to: '/dashboard', label: 'Drive', icon: GaugeIcon, owns: ['/dashboard'] },
+  { to: '/fix', label: 'Fix', icon: Wrench, owns: ['/fix', '/diagnostics', '/manual'] },
 ];
 
-function ConnectionPill() {
-  const { status, isDemo, deviceName } = useObd();
-  if (status === 'connected')
-    return (
-      <span className={`pill ${isDemo ? 'info' : 'ok'}`}>
-        <span className="dot" />
-        {isDemo ? 'Demo data' : deviceName || 'Connected'}
-      </span>
-    );
-  if (status === 'connecting')
-    return (
-      <span className="pill warn">
-        <span className="dot" />
-        Connecting…
-      </span>
-    );
+function useTab() {
+  const { pathname } = useLocation();
+  return NAV.find((n) => n.owns.some((o) => (o === '/' ? pathname === '/' : pathname === o || pathname.startsWith(o + '/'))))?.to;
+}
+
+function TabLinks({ className }: { className?: string }) {
+  const tab = useTab();
   return (
-    <span className="pill">
-      <span className="dot" />
-      Not connected
+    <>
+      {NAV.map(({ to, label, icon: Icon }) => (
+        <Link key={to} to={to} className={`${className ?? ''} ${tab === to ? 'active' : ''}`} aria-current={tab === to ? 'page' : undefined}>
+          <Icon size={className ? 18 : 22} />
+          {label}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+/** Adapter status, shown only on the Drive tab and only as a dot and a word. */
+function DriveStatus() {
+  const { status, isDemo, deviceName } = useObd();
+  const { pathname } = useLocation();
+  if (pathname !== '/dashboard') return null;
+  const [cls, text] =
+    status === 'connected' ? [isDemo ? 'info' : 'ok', isDemo ? 'Demo' : deviceName || 'Connected'] : status === 'connecting' ? ['soon', 'Connecting'] : ['', 'Not connected'];
+  return (
+    <span className="drive-status">
+      <i className={`status-dot ${cls}`} />
+      {text}
     </span>
   );
 }
 
-function VehicleSwitcher() {
-  const { vehicles, active, setActiveId } = useVehicles();
-  const phone = useIsPhone();
-  if (!vehicles?.length || !active) return <span className="dim">No vehicle yet</span>;
-  if (vehicles.length === 1) return <h3>{active.nickname || vehicleTitle(active)}</h3>;
+/** Left side of the top bar: the car you're looking at; tap to go back to the garage and pick another. */
+function CarLink() {
+  const { active } = useVehicles();
+  const { pathname } = useLocation();
+  if (pathname === '/' || !active) return <span />;
   return (
-    <div className="vehicle-switch">
-      <select
-        className="input"
-        aria-label="Active vehicle"
-        value={active.id}
-        onChange={(e) => setActiveId(Number(e.target.value))}
-      >
-        {vehicles.map((v) => (
-          <option key={v.id} value={v.id}>
-            {phone ? v.nickname || `${v.year} ${v.model}` : v.nickname ? `${v.nickname} · ${vehicleTitle(v)}` : vehicleTitle(v)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Link to="/" className="car-link">
+      <ChevronLeft size={20} />
+      {active.nickname || `${active.year} ${active.model}`}
+    </Link>
   );
 }
 
@@ -80,14 +79,6 @@ function syncLabel(s: ReturnType<typeof useSyncStatus>) {
   if (s.phase === 'error') return 'Sync problem · will retry';
   if (s.lastSynced) return 'Synced';
   return 'Connecting…';
-}
-
-/** One or two words, for the phone header where space is short. */
-function shortSyncLabel(s: ReturnType<typeof useSyncStatus>) {
-  if (s.phase === 'syncing') return 'Syncing';
-  if (s.phase === 'offline') return 'Offline';
-  if (s.phase === 'error') return 'Sync issue';
-  return s.lastSynced ? 'Synced' : 'Connecting';
 }
 
 function SidebarSync() {
@@ -110,13 +101,12 @@ function AccountButton() {
   const [confirmOut, setConfirmOut] = useState(false);
   const [whatsNew, setWhatsNew] = useState(false);
   const bad = s.phase === 'error' || s.phase === 'offline';
-  const Icon = bad ? CloudOff : s.phase === 'syncing' ? RefreshCw : Cloud;
+  const initial = (session?.user.email ?? '?').charAt(0).toUpperCase();
   return (
     <>
-      <button className={`btn ghost sm ${bad ? 'warn-text' : ''}`} onClick={() => setOpen(true)} aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
-        <Icon size={17} className={s.phase === 'syncing' ? 'spin' : undefined} />
-        <span className="hide-phone">{syncLabel(s)}</span>
-        <span className="show-phone">{shortSyncLabel(s)}</span>
+      <button className="avatar-btn" onClick={() => setOpen(true)} aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
+        {initial}
+        {(bad || s.phase === 'syncing') && <i className={`avatar-badge ${bad ? 'bad' : 'busy'}`} />}
       </button>
       {open && (
         <Modal
@@ -157,9 +147,6 @@ function AccountButton() {
                 <button className="btn ghost sm" onClick={() => setWhatsNew(true)}>What's new</button>
               </div>
             </div>
-            <p className="small dim">
-              Everything you add here is saved to your account and shows up on any device where you sign in. Manual PDFs stay on the device you added them on; their searchable text syncs.
-            </p>
             {confirmOut && (
               <div className="banner warn small">Signing out removes your data from this device. It stays in your account and comes back when you sign in again.</div>
             )}
@@ -176,25 +163,21 @@ function Shell() {
     <div className="shell">
       <aside className="sidebar">
         <Brand to="/" />
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className="nav-link">
-            <Icon size={18} />
-            {label}
-          </NavLink>
-        ))}
+        <TabLinks className="nav-link" />
         <SidebarSync />
       </aside>
       <div className="main">
         <header className="topbar">
-          <VehicleSwitcher />
-          <div className="row" style={{ gap: 6 }}>
-            <ConnectionPill />
+          <CarLink />
+          <div className="row" style={{ gap: 8 }}>
+            <DriveStatus />
             <AccountButton />
           </div>
         </header>
         <main className="content">
           <Routes>
-            <Route path="/" element={<GaragePage />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/car" element={<GaragePage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/diagnostics" element={<DiagnosticsPage />} />
@@ -206,12 +189,7 @@ function Shell() {
         </main>
       </div>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map(({ to, label, short, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} aria-label={label}>
-            <Icon size={21} />
-            {short ?? label}
-          </NavLink>
-        ))}
+        <TabLinks />
       </nav>
     </div>
   );

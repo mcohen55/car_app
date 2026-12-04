@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Car, Fuel, Gauge as GaugeIcon, Pencil, Plus, Route as RouteIcon, ScanLine, Wrench } from 'lucide-react';
+import { ChevronRight, Fuel, Pencil } from 'lucide-react';
 import { db, today, type Vehicle } from '../db';
 import { templateFor } from '../data/schedules';
 import { fuelEconomy } from '../lib/maintenance';
-import { useVehicles, vehicleTitle } from '../state/vehicle';
+import { useVehicles } from '../state/vehicle';
 import { useDueList } from '../state/useDue';
-import { DuePill, Empty, Field, Modal, fmtDate, fmtMiles } from '../components/ui';
+import { Field, Modal, fmtDate, fmtMiles } from '../components/ui';
+import { LogServiceModal } from './Maintenance';
+import type { DueStatus } from '../lib/maintenance';
+import { paintsFor } from '../data/paints';
+import { CarArt } from '../components/CarArt';
 
 const PRESETS = [
   { label: '2017 Ford Explorer Platinum', year: 2017, make: 'Ford', model: 'Explorer', trim: 'Platinum', engine: '3.5L EcoBoost V6' },
@@ -23,6 +27,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
     model: vehicle?.model ?? '',
     trim: vehicle?.trim ?? '',
     engine: vehicle?.engine ?? '',
+    paint: vehicle?.paint ?? '',
     vin: vehicle?.vin ?? '',
     odometer: vehicle ? String(vehicle.odometer) : '',
     inServiceDate: vehicle?.inServiceDate ?? '',
@@ -38,6 +43,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
       model: f.model.trim(),
       trim: f.trim.trim() || undefined,
       engine: f.engine.trim() || undefined,
+      paint: f.paint || undefined,
       vin: f.vin.trim().toUpperCase() || undefined,
       odometer: Number(f.odometer),
       inServiceDate: f.inServiceDate || undefined,
@@ -71,7 +77,6 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
     >
       {!vehicle && (
         <div className="stack">
-          <span className="small dim">Quick start</span>
           <div className="row wrap">
             {PRESETS.map((p) => (
               <button
@@ -94,13 +99,30 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
         <Field label="Trim"><input className="input" value={f.trim} onChange={set('trim')} placeholder="Platinum" /></Field>
         <Field label="Engine"><input className="input" value={f.engine} onChange={set('engine')} placeholder="3.5L V6" /></Field>
       </div>
+      {f.make && f.model && (
+        <div className="stack paint-pick">
+          <div className="paint-preview"><CarArt vehicle={{ make: f.make, model: f.model, paint: f.paint || paintsFor(f)[0].name }} /></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="field-label">Color</span>
+            <span className="dim small">{f.paint || 'Pick one'}</span>
+          </div>
+          <div className="swatches" role="radiogroup" aria-label="Color">
+            {paintsFor(f).map((p) => (
+              <button key={p.name} type="button" role="radio" aria-checked={f.paint === p.name} className={`swatch ${f.paint === p.name ? 'on' : ''}`} onClick={() => setF({ ...f, paint: p.name })}>
+                <i style={{ background: p.hex }} />
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="grid grid-2">
         <Field label="Current odometer (miles)"><input className="input" inputMode="numeric" value={f.odometer} onChange={set('odometer')} placeholder="84,500" /></Field>
         <Field label="Nickname (optional)"><input className="input" value={f.nickname} onChange={set('nickname')} placeholder="My Explorer" /></Field>
       </div>
       <div className="grid grid-2">
-        <Field label="VIN (optional)" hint="The Live tab can read it from the car."><input className="input mono" value={f.vin} onChange={set('vin')} maxLength={17} /></Field>
-        <Field label="First sold / in-service date (optional)" hint="Used for time-based first services."><input className="input" type="date" value={f.inServiceDate} onChange={set('inServiceDate')} /></Field>
+        <Field label="VIN (optional)"><input className="input mono" value={f.vin} onChange={set('vin')} maxLength={17} /></Field>
+        <Field label="In-service date (optional)"><input className="input" type="date" value={f.inServiceDate} onChange={set('inServiceDate')} /></Field>
       </div>
     </Modal>
   );
@@ -117,7 +139,6 @@ function OdometerModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => 
       <Field label="Miles on the dash right now">
         <input className="input lg" autoFocus inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d]/g, ''))} />
       </Field>
-      <p className="small dim">When the adapter is connected, the app adds the miles you drive on top of this reading.</p>
     </Modal>
   );
 }
@@ -140,14 +161,31 @@ function FuelModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void
       </div>
       <label className="check">
         <input type="checkbox" checked={f.full} onChange={(e) => setF({ ...f, full: e.target.checked })} />
-        <span>Filled the tank all the way<br /><small className="dim">MPG is calculated between full fill-ups.</small></span>
+        <span>Filled the tank</span>
       </label>
     </Modal>
   );
 }
 
+function dueText(d: DueStatus) {
+  if (d.milesLeft !== undefined) return d.milesLeft <= 0 ? `${fmtMiles(-d.milesLeft)} mi over` : `In ${fmtMiles(d.milesLeft)} mi`;
+  if (d.dueOn) return `By ${fmtDate(d.dueOn)}`;
+  return '';
+}
+
+function Ring({ progress, state }: { progress: number; state: DueStatus['state'] }) {
+  const c = 2 * Math.PI * 30;
+  const color = state === 'overdue' ? 'var(--dot-bad)' : state === 'soon' ? 'var(--dot-warn)' : 'var(--dot-ok)';
+  return (
+    <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true" style={{ flex: 'none' }}>
+      <circle cx="38" cy="38" r="30" fill="none" stroke="var(--bg-elev-2)" strokeWidth="9" />
+      <circle cx="38" cy="38" r="30" fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0.04, progress)))} transform="rotate(-90 38 38)" />
+    </svg>
+  );
+}
+
 function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
-  const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | null>(null);
+  const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | 'log' | null>(null);
   const due = useDueList(vehicle);
   const fills = useLiveQuery(() => db.fuel.where('vehicleId').equals(vehicle.id).toArray(), [vehicle.id]);
   const trips = useLiveQuery(() => db.trips.where('vehicleId').equals(vehicle.id).reverse().sortBy('startedAt'), [vehicle.id]);
@@ -155,126 +193,92 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
 
   const mpgs = fills ? fuelEconomy(fills) : [];
   const avgMpg = mpgs.length ? mpgs.reduce((a, b) => a + b.mpg, 0) / mpgs.length : undefined;
-  const lastMpg = mpgs.at(-1)?.mpg;
-  const tripMiles = (trips ?? []).reduce((a, t) => a + t.miles, 0);
-  const overdue = due?.filter((d) => d.state === 'overdue').length ?? 0;
-  const soon = due?.filter((d) => d.state === 'soon').length ?? 0;
-  const unknown = due?.filter((d) => d.state === 'unknown').length ?? 0;
-  const needsSetup = overdue + soon === 0 && unknown > 0;
-  const codes = lastScan ? lastScan.stored.length + lastScan.pending.length : undefined;
+  const codes = lastScan && !lastScan.cleared ? new Set([...lastScan.stored, ...lastScan.pending]).size : undefined;
+  const known = (due ?? []).filter((d) => d.state !== 'unknown');
+  const hero = known[0];
+  const upNext = known.slice(1, 5);
+  const unknown = (due ?? []).filter((d) => d.state === 'unknown').length;
 
   return (
     <>
       <div className="page-head">
-        <div>
-          <h1>{vehicle.nickname || vehicleTitle(vehicle)}</h1>
-          <p className="dim">
-            {[vehicle.nickname ? vehicleTitle(vehicle) : null, vehicle.trim, vehicle.engine].filter(Boolean).join(' · ')}
-            {vehicle.vin && <span className="mono faint"> · {vehicle.vin}</span>}
-          </p>
-        </div>
-        <div className="row wrap">
-          <button className="btn" onClick={() => setModal('fuel')}><Fuel size={16} />Log fill-up</button>
-          <button className="btn" onClick={() => setModal('edit')}><Pencil size={16} />Edit</button>
-        </div>
+        <h1>{vehicle.nickname || vehicle.model}</h1>
+        <button className="btn sm" onClick={() => setModal('edit')}><Pencil size={15} />Edit</button>
       </div>
 
-      {!vehicle.odometer && (
-        <div className="banner warn">
-          <GaugeIcon size={18} color="var(--warn)" />
-          <div className="small" style={{ flex: 1 }}>What does the odometer read? Maintenance reminders need the current mileage.</div>
-          <button className="btn primary" onClick={() => setModal('odo')}>Enter mileage</button>
+      {hero && (
+        <div className="card hero-due">
+          <Ring progress={hero.progress ?? 0.5} state={hero.state} />
+          <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+            <span className={`hero-state ${hero.state}`}>{hero.state === 'overdue' ? 'Overdue' : hero.state === 'soon' ? 'Due soon' : 'Next up'}</span>
+            <span className="hero-name">{hero.item.name}</span>
+            <span className="dim">{dueText(hero)}</span>
+            <div className="row" style={{ marginTop: 10, gap: 8 }}>
+              <button className="btn primary" onClick={() => setModal('log')}>Mark done</button>
+              <Link className="btn" to={`/fix/new?item=${hero.item.id}`}>How to</Link>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="grid grid-4">
-        <button className="card stack" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setModal('odo')}>
-          <span className="stat-label">Odometer</span>
-          <span className="stat-value">{vehicle.odometer ? fmtMiles(vehicle.odometer) : '—'}<small>mi</small></span>
-          <span className="small faint">Updated {fmtDate(vehicle.odometerUpdatedAt)} · tap to update</span>
+      <div className="tiles">
+        <button className="tile" onClick={() => setModal('odo')}>
+          <span className="stat-label">Miles</span>
+          <span className="tile-value">{vehicle.odometer ? fmtMiles(vehicle.odometer) : 'Add'}</span>
         </button>
-        <div className="card stack">
-          <span className="stat-label">Fuel economy</span>
-          <span className="stat-value">{avgMpg ? avgMpg.toFixed(1) : '—'}<small>mpg avg</small></span>
-          <span className="small faint">{lastMpg ? `Last tank ${lastMpg.toFixed(1)} mpg` : 'Log two full fill-ups to see MPG'}</span>
-        </div>
-        <Link to="/maintenance" className="card stack" style={{ textDecoration: 'none' }}>
-          <span className="stat-label">Maintenance</span>
-          {needsSetup ? (
-            <>
-              <span className="stat-value">{unknown}<small>to set up</small></span>
-              <span className="small faint">Enter when each was last done to see what’s next</span>
-            </>
-          ) : (
-            <>
-              <span className="stat-value" style={overdue ? { color: 'var(--bad)' } : undefined}>{overdue + soon}<small>{overdue ? `${overdue} overdue` : 'due soon'}</small></span>
-              <span className="small faint">{unknown ? `${unknown} item${unknown === 1 ? '' : 's'} still need a last-done date` : 'Everything else is up to date'}</span>
-            </>
-          )}
-        </Link>
-        <Link to="/diagnostics" className="card stack" style={{ textDecoration: 'none' }}>
-          <span className="stat-label">Trouble codes</span>
-          <span className="stat-value">{codes ?? '—'}<small>{codes === undefined ? 'not scanned' : 'last scan'}</small></span>
-          <span className="small faint">{lastScan ? `Scanned ${fmtDate(lastScan.date)}` : 'Connect the adapter to scan'}</span>
+        {avgMpg !== undefined ? (
+          <div className="tile"><span className="stat-label">MPG</span><span className="tile-value">{avgMpg.toFixed(1)}</span></div>
+        ) : (
+          <button className="tile" onClick={() => setModal('fuel')}><span className="stat-label">MPG</span><span className="tile-value accent">Log fill-up</span></button>
+        )}
+        <Link className="tile" to="/diagnostics">
+          <span className="stat-label">Codes</span>
+          <span className="tile-value row" style={{ gap: 8 }}>{codes === undefined ? 'Scan' : <><i className={`status-dot ${codes ? 'overdue' : 'ok'}`} />{codes || 'None'}</>}</span>
         </Link>
       </div>
 
       <div className="grid grid-2">
-        <div className="card">
-          <div className="card-head">
-            <h2>Up next</h2>
-            <Link to="/maintenance" className="btn ghost sm">See all</Link>
-          </div>
-          <div className="list">
-            {due?.slice(0, 4).map((d) => (
-              <div key={d.item.id} className="list-item">
-                <Wrench size={18} className="faint" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{d.item.name}</div>
-                  <div className="small dim">
-                    {d.state === 'unknown'
-                      ? 'Log when this was last done'
-                      : [
-                          d.milesLeft !== undefined && (d.milesLeft <= 0 ? `${fmtMiles(-d.milesLeft)} mi over` : `in ${fmtMiles(d.milesLeft)} mi`),
-                          d.dueOn && `by ${fmtDate(d.dueOn)}`,
-                        ].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                <DuePill state={d.state} />
-              </div>
+        <section className="section">
+          <div className="group-title">Up next<Link to="/maintenance">See all</Link></div>
+          <div className="group">
+            {upNext.map((d) => (
+              <Link key={d.item.id} to="/maintenance" className="group-row">
+                <i className={`status-dot ${d.state}`} />
+                <span style={{ flex: 1, minWidth: 0 }}>{d.item.name}</span>
+                <span className="dim">{dueText(d).replace(/^In /, '')}</span>
+              </Link>
             ))}
+            {unknown > 0 && (
+              <Link to="/maintenance" className="group-row">
+                <span style={{ flex: 1 }}>Add past service</span>
+                <span className="count-badge">{unknown}</span>
+                <ChevronRight size={16} className="chev" />
+              </Link>
+            )}
           </div>
-        </div>
-        <div className="card">
-          <div className="card-head">
-            <h2>Recent drives</h2>
-            <Link to="/dashboard" className="btn ghost sm"><GaugeIcon size={15} />Go live</Link>
-          </div>
-          {trips?.length ? (
-            <div className="list">
-              {trips.slice(0, 4).map((t) => (
-                <div key={t.id} className="list-item">
-                  <RouteIcon size={18} className="faint" />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600 }}>{t.miles.toFixed(1)} mi</div>
-                    <div className="small dim">{new Date(t.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>
-                  </div>
-                  {t.avgMpg && <span className="pill">{t.avgMpg} mpg</span>}
+        </section>
+        <section className="section">
+          <div className="group-title">Recent drives<Link to="/dashboard">Drive</Link></div>
+          <div className="group">
+            {trips?.length ? (
+              trips.slice(0, 4).map((t) => (
+                <div key={t.id} className="group-row">
+                  <span style={{ flex: 1 }}>{new Date(t.startedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+                  <span className="dim">{t.miles.toFixed(1)} mi{t.avgMpg ? ` · ${t.avgMpg} mpg` : ''}</span>
                 </div>
-              ))}
-              <div className="small faint" style={{ paddingTop: 10 }}>{tripMiles.toFixed(0)} miles logged by the adapter in total</div>
-            </div>
-          ) : (
-            <Empty icon={<ScanLine size={22} />} title="No drives yet">
-              <p className="small dim">Plug in your Veepeak, open the Live tab and press Connect. Each drive is logged and added to your odometer.</p>
-            </Empty>
-          )}
-        </div>
+              ))
+            ) : (
+              <Link to="/dashboard" className="group-row"><span style={{ flex: 1 }}>No drives yet</span><ChevronRight size={16} className="chev" /></Link>
+            )}
+          </div>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setModal('fuel')}><Fuel size={16} />Log fill-up</button>
+        </section>
       </div>
 
       {modal === 'odo' && <OdometerModal vehicle={vehicle} onClose={() => setModal(null)} />}
       {modal === 'fuel' && <FuelModal vehicle={vehicle} onClose={() => setModal(null)} />}
       {modal === 'edit' && <VehicleForm vehicle={vehicle} onClose={() => setModal(null)} />}
+      {modal === 'log' && hero && <LogServiceModal vehicle={vehicle} preselect={[hero.item.id]} onClose={() => setModal(null)} />}
     </>
   );
 }
@@ -283,25 +287,10 @@ export default function GaragePage() {
   const { vehicles, active } = useVehicles();
   const [adding, setAdding] = useState(false);
   if (vehicles === undefined) return null;
+  if (!active) return <Navigate to="/" replace />;
   return (
     <>
-      {active ? (
-        <VehicleOverview vehicle={active} />
-      ) : (
-        <div className="card">
-          <Empty icon={<Car size={24} />} title="Add your first vehicle">
-            <p className="dim" style={{ maxWidth: 420 }}>
-              Start with the car and its current mileage. The app loads the factory maintenance schedule for it, and you can connect your OBD-II adapter for live data.
-            </p>
-            <button className="btn primary lg" onClick={() => setAdding(true)}><Plus size={18} />Add vehicle</button>
-          </Empty>
-        </div>
-      )}
-      {active && (
-        <div className="row">
-          <button className="btn ghost" onClick={() => setAdding(true)}><Plus size={16} />Add another vehicle</button>
-        </div>
-      )}
+      <VehicleOverview vehicle={active} />
       {adding && <VehicleForm onClose={() => setAdding(false)} />}
     </>
   );
