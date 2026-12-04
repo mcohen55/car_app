@@ -108,8 +108,7 @@ export default function DiagnosticsPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Diagnostics</h1>
-          <p className="dim">Read check engine codes, see what they mean, and jump to the repair steps.</p>
+          <h1>Trouble codes</h1>
         </div>
         <div className="row wrap">
           {connected ? (

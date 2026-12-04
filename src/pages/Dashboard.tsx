@@ -56,8 +56,8 @@ export default function DashboardPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Live data</h1>
-          <p className="dim">{connected ? (obd.isDemo ? 'Showing simulated data so you can try the app.' : `Connected to ${obd.deviceName}.`) : 'Plug the adapter into the port under the dash, turn the ignition on, then connect.'}</p>
+          <h1>Drive</h1>
+          {!connected && <p className="dim">Plug in the adapter, turn the key, then connect.</p>}
         </div>
         <div className="row wrap">
           {connected ? (
@@ -121,9 +121,7 @@ export default function DashboardPage() {
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Time</span><span className="stat-value">{trip ? <Duration since={trip.startedAt} /> : '—'}</span></div>
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Est. odometer</span><span className="stat-value">{fmtMiles(est)}<small>mi</small></span></div>
         </div>
-        <p className="small faint" style={{ marginTop: 12 }}>
-          Distance is measured from the speed signal. When you disconnect, the drive is saved and added to your odometer. Your Explorer and CR-V don’t report the odometer directly, so correct it now and then from the Garage tab.
-        </p>
+
       </div>
     </>
   );

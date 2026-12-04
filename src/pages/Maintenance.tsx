@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Download, FileText, Hammer, History, Info, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, FileText, Hammer, History, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
@@ -20,7 +20,7 @@ const intervalText = (i: ScheduleItem) => {
   return parts.join(' ');
 };
 
-function LogServiceModal({ vehicle, preselect, onClose }: { vehicle: Vehicle; preselect?: string[]; onClose: () => void }) {
+export function LogServiceModal({ vehicle, preselect, onClose }: { vehicle: Vehicle; preselect?: string[]; onClose: () => void }) {
   const isMinder = vehicle.schedule.some((i) => i.minderCode);
   const [f, setF] = useState({ date: today(), odometer: String(vehicle.odometer), cost: '', shop: '', notes: '', minder: '' });
   const [picked, setPicked] = useState<Set<string>>(new Set(preselect));
@@ -321,8 +321,7 @@ export default function MaintenancePage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Maintenance</h1>
-          <p className="dim">At {fmtMiles(active.odometer)} miles · {template?.label ?? 'Custom schedule'}</p>
+          <h1>Service</h1>
         </div>
         <div className="row wrap">
           {phone ? (
@@ -340,15 +339,10 @@ export default function MaintenancePage() {
         </div>
       </div>
 
-      {template?.intro && (
-        <div className="banner"><Info size={18} color="var(--info)" /><div className="small">{template.intro}</div></div>
-      )}
       {unknown > 0 && (
         <div className="banner warn">
           <History size={18} color="var(--warn)" />
-          <div className="small">
-            <b>{unknown} items have no history.</b> Use <b>Done</b> to enter when each was last done (an estimate from receipts is fine) so the app can tell you what’s next.
-          </div>
+          <div className="small">{unknown} items have no history. Tap <b>Done</b> on each to add when it was last done.</div>
         </div>
       )}
 
@@ -359,13 +353,12 @@ export default function MaintenancePage() {
           ))}
         </div>
       </div>
-      {template && <p className="small faint">Intervals from: {template.source}. Check them against your owner’s manual and tap the pencil to change any of them.</p>}
+      {template && <p className="small faint">{template.intro ? `${template.intro} ` : ''}Intervals: {template.source}</p>}
 
       {!!estimates?.length && (
         <div className="card">
           <div className="card-head">
             <h2>Estimates</h2>
-            <span className="small faint">Quotes for work not done yet</span>
           </div>
           <div className="list">
             {estimates.map((e) => (
