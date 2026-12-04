@@ -387,3 +387,6 @@ div.tile { cursor: default; }
 .new-guide { background: var(--bg-elev); color: var(--accent); }
 .spec-due { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
 .group-value { min-width: 0; }
+
+/* An uploaded car picture (plain backdrop already made transparent). */
+.car-pic { display: block; width: 100%; aspect-ratio: 7 / 3.4; object-fit: contain; }

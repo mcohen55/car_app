@@ -10,8 +10,10 @@ function mix(hex: string, toward: string, amount: number) {
 }
 
 /** A side-view drawing of the car in its paint color. Decorative: the name is always shown beside it. */
-export function CarArt({ vehicle, width, className }: { vehicle: Pick<Vehicle, 'make' | 'model' | 'paint'>; width?: number | string; className?: string }) {
+export function CarArt({ vehicle, width, className }: { vehicle: Pick<Vehicle, 'make' | 'model' | 'paint' | 'picture'>; width?: number | string; className?: string }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  if (vehicle.picture)
+    return <img className={`car-pic ${className ?? ''}`} src={vehicle.picture} alt="" style={width === undefined ? undefined : { width }} />;
   const base = paintFor(vehicle).hex;
   const svg = CAR_SVG[bodyStyleFor(vehicle)]
     .replace(/__P__/g, `c${id}`)

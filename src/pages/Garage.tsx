@@ -12,6 +12,7 @@ import { LogServiceModal } from './Maintenance';
 import type { DueStatus } from '../lib/maintenance';
 import { paintsFor } from '../data/paints';
 import { CarArt } from '../components/CarArt';
+import { loadPicture } from '../lib/picture';
 
 const PRESETS = [
   { label: '2017 Ford Explorer Platinum', year: 2017, make: 'Ford', model: 'Explorer', trim: 'Platinum', engine: '3.5L EcoBoost V6' },
@@ -28,6 +29,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
     trim: vehicle?.trim ?? '',
     engine: vehicle?.engine ?? '',
     paint: vehicle?.paint ?? '',
+    picture: vehicle?.picture ?? '',
     vin: vehicle?.vin ?? '',
     odometer: vehicle ? String(vehicle.odometer) : '',
     inServiceDate: vehicle?.inServiceDate ?? '',
@@ -44,6 +46,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
       trim: f.trim.trim() || undefined,
       engine: f.engine.trim() || undefined,
       paint: f.paint || undefined,
+      picture: f.picture || undefined,
       vin: f.vin.trim().toUpperCase() || undefined,
       odometer: Number(f.odometer),
       inServiceDate: f.inServiceDate || undefined,
@@ -101,7 +104,17 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
       </div>
       {f.make && f.model && (
         <div className="stack paint-pick">
-          <div className="paint-preview"><CarArt vehicle={{ make: f.make, model: f.model, paint: f.paint || paintsFor(f)[0].name }} /></div>
+          <div className="paint-preview"><CarArt vehicle={{ make: f.make, model: f.model, paint: f.paint || paintsFor(f)[0].name, picture: f.picture }} /></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="field-label">Picture</span>
+            <span className="row" style={{ gap: 8 }}>
+              {f.picture && <button type="button" className="btn ghost sm" onClick={() => setF({ ...f, picture: '' })}>Remove</button>}
+              <label className="btn sm">
+                {f.picture ? 'Change' : 'Upload'}
+                <input type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { const picture = await loadPicture(file); setF((cur) => ({ ...cur, picture })); } }} />
+              </label>
+            </span>
+          </div>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="field-label">Color</span>
             <span className="dim small">{f.paint || 'Pick one'}</span>
