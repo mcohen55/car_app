@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, ExternalLink, FileUp, Info, Search, Trash2 } from 'lucide-react';
 import { db, type Manual, type Vehicle } from '../db';
-import { indexManual, searchManual, tokenize, type SearchHit } from '../lib/manual';
+import { indexManual, manualForVehicle, searchManual, tokenize, type SearchHit } from '../lib/manual';
 import { useVehicles, vehicleTitle } from '../state/vehicle';
 import { Empty, Modal } from '../components/ui';
 
@@ -22,7 +22,7 @@ function Uploader({ vehicle }: { vehicle: Vehicle }) {
     setProgress({ done: 0, total: 0 });
     try {
       const id = (await db.manuals.add({ vehicleId: vehicle.id, name: file.name, file, pageCount: 0, addedAt: new Date().toISOString(), indexed: false } as never)) as number;
-      await db.vehicles.update(vehicle.id, { manualId: id });
+      await db.vehicles.update(vehicle.id, { manualId: id, manualUid: undefined });
       await indexManual(id, file, (done, total) => setProgress({ done, total }));
     } catch (e) {
       setError(`Could not read that PDF: ${(e as Error).message}`);
@@ -100,7 +100,7 @@ export default function ManualPage() {
   const code = params.get('code');
   const [hits, setHits] = useState<SearchHit[]>();
   const [open, setOpen] = useState<number>();
-  const manual = useLiveQuery(() => (active?.manualId ? db.manuals.get(active.manualId) : undefined), [active?.manualId]);
+  const manual = useLiveQuery(() => manualForVehicle(active), [active?.id, active?.manualId]);
 
   const run = async (query: string) => {
     if (!manual?.indexed || !query.trim()) return setHits(undefined);
@@ -132,7 +132,7 @@ export default function ManualPage() {
     if (!manual || !window.confirm('Remove this manual from the app?')) return;
     await db.manualPages.where('manualId').equals(manual.id).delete();
     await db.manuals.delete(manual.id);
-    await db.vehicles.update(active.id, { manualId: undefined });
+    await db.vehicles.update(active.id, { manualId: undefined, manualUid: undefined });
   };
 
   const terms = tokenize(q + (code ? ' ' + code : ''));

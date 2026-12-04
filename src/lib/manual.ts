@@ -1,4 +1,15 @@
-import { db, type ManualPage } from '../db';
+import { db, type Manual, type ManualPage, type Vehicle } from '../db';
+
+/** The manual to show for a car: the one it points at, or else the fullest manual saved for it.
+ *  The fallback keeps manuals visible on a device where the car's link didn't come through. */
+export async function manualForVehicle(vehicle?: Pick<Vehicle, 'id' | 'manualId'>): Promise<Manual | undefined> {
+  if (!vehicle) return undefined;
+  const linked = vehicle.manualId ? await db.manuals.get(vehicle.manualId) : undefined;
+  if (linked) return linked;
+  const own = (await db.manuals.where('vehicleId').equals(vehicle.id).toArray()).filter((m) => m.indexed);
+  own.sort((a, b) => b.pageCount - a.pageCount || (b.addedAt ?? '').localeCompare(a.addedAt ?? ''));
+  return own[0];
+}
 
 /** Open a PDF of any size by reading it in slices instead of loading it all into memory, so very large
  *  manuals (factory service manuals can be close to 1 GB) don't crash the tab. */

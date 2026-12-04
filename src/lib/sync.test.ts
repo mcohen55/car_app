@@ -99,4 +99,37 @@ describe('sync', () => {
     expect(await db.vehicles.count()).toBe(0);
     expect(server.size).toBe(0);
   });
+  it('brings a car’s manual and its searchable text to a new device, and keeps the link when the car is edited there', async () => {
+    const vid = (await db.vehicles.add({ nickname: 'CR-V', year: 2011, make: 'Honda', model: 'CR-V', odometer: 1, odometerUpdatedAt: '', templateId: 'x', schedule: [], createdAt: '' } as never)) as number;
+    const mid = (await db.manuals.add({ vehicleId: vid, name: 'crv.pdf', file: new Blob(['pdf']), pageCount: 2, addedAt: '', indexed: true } as never)) as number;
+    await db.vehicles.update(vid, { manualId: mid });
+    await db.manualPages.bulkAdd([{ manualId: mid, page: 1, text: 'brake caliper' }, { manualId: mid, page: 2, text: 'oil filter' }] as never);
+    await sync.startSync('u1');
+
+    // A new device: the car is applied before its manual exists there.
+    sync.stopSync();
+    await reset();
+    await sync.startSync('u1');
+    const [v] = await db.vehicles.toArray();
+    const [m] = await db.manuals.toArray();
+    expect(m.file).toBeUndefined();
+    expect(v.manualId).toBe(m.id);
+    expect(v.manualUid).toBeUndefined();
+    expect(await db.manualPages.where('manualId').equals(m.id).count()).toBe(2);
+
+    // Editing the car there must not erase the link in the account.
+    await db.vehicles.update(v.id, { odometer: 2 });
+    await new Promise((r) => setTimeout(r, 20));
+    await sync.syncNow();
+    const vrec = [...server.values()].find((r) => r.kind === 'vehicles')!;
+    expect((vrec.data as { manualUid?: string }).manualUid).toBe(m.uid);
+  });
+
+  it('finds a car’s manual even when the car lost its link', async () => {
+    const { manualForVehicle } = await import('./manual');
+    const vid = (await db.vehicles.add({ nickname: 'A', year: 2011, make: 'Honda', model: 'CR-V', odometer: 1, odometerUpdatedAt: '', templateId: 'x', schedule: [], createdAt: '' } as never)) as number;
+    await db.manuals.add({ vehicleId: vid, name: 'card.pdf', pageCount: 4, addedAt: '2026-01-02', indexed: true } as never);
+    const big = (await db.manuals.add({ vehicleId: vid, name: 'wsm.pdf', pageCount: 2318, addedAt: '2026-01-01', indexed: true } as never)) as number;
+    expect((await manualForVehicle({ id: vid }))?.id).toBe(big);
+  });
 });

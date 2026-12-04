@@ -112,7 +112,10 @@ async function toRemote(row: Row): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = { ...rest };
   if (vehicleId !== undefined)
     out.vehicleUid = await uidOf("vehicles", vehicleId);
-  if (manualId !== undefined) out.manualUid = await uidOf("manuals", manualId);
+  if (manualId !== undefined) {
+    const uid = await uidOf("manuals", manualId);
+    if (uid) out.manualUid = uid; // else keep a pending manualUid from `rest`
+  }
   return out;
 }
 
@@ -128,8 +131,23 @@ async function fromRemote(data: Record<string, unknown>): Promise<Row | null> {
     const id = await idOf("manuals", manualUid);
     if (id === undefined && data.page !== undefined) return null; // a page without its manual
     row.manualId = id;
+    // A car can arrive before its manual (cars are applied first). Keep the link by uid so it is
+    // restored once the manual arrives, and so this device never sends the car back without it.
+    if (id === undefined && typeof manualUid === "string") row.manualUid = manualUid;
   }
   return row;
+}
+
+/** Point cars whose manual arrived after them back at it. Runs inside the pull's transaction. */
+async function relinkManuals() {
+  const waiting = (await table("vehicles").toArray()).filter(
+    (v) => typeof v.manualUid === "string",
+  );
+  for (const v of waiting) {
+    const id = await idOf("manuals", v.manualUid);
+    if (id !== undefined)
+      await table("vehicles").update(v.id!, { manualId: id, manualUid: undefined });
+  }
 }
 
 // ---------- push ----------
@@ -249,6 +267,7 @@ async function pull(userId: string): Promise<number> {
         await t.put(next);
         applied++;
       }
+      await relinkManuals();
     },
   );
   const newest = incoming.reduce(
