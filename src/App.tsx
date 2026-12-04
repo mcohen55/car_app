@@ -4,7 +4,7 @@ import { BookOpen, Car, Cloud, CloudOff, Gauge as GaugeIcon, LogOut, RefreshCw, 
 import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
 import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
-import { Modal, fmtDate } from './components/ui';
+import { Modal, fmtDate, useIsPhone } from './components/ui';
 import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles, vehicleTitle } from './state/vehicle';
@@ -48,6 +48,7 @@ function ConnectionPill() {
 
 function VehicleSwitcher() {
   const { vehicles, active, setActiveId } = useVehicles();
+  const phone = useIsPhone();
   if (!vehicles?.length || !active) return <span className="dim">No vehicle yet</span>;
   if (vehicles.length === 1) return <h3>{active.nickname || vehicleTitle(active)}</h3>;
   return (
@@ -60,7 +61,7 @@ function VehicleSwitcher() {
       >
         {vehicles.map((v) => (
           <option key={v.id} value={v.id}>
-            {v.nickname ? `${v.nickname} · ${vehicleTitle(v)}` : vehicleTitle(v)}
+            {phone ? v.nickname || `${v.year} ${v.model}` : v.nickname ? `${v.nickname} · ${vehicleTitle(v)}` : vehicleTitle(v)}
           </option>
         ))}
       </select>
@@ -76,6 +77,20 @@ function syncLabel(s: ReturnType<typeof useSyncStatus>) {
   return 'Connecting…';
 }
 
+/** One or two words, for the phone header where space is short. */
+function shortSyncLabel(s: ReturnType<typeof useSyncStatus>) {
+  if (s.phase === 'syncing') return 'Syncing';
+  if (s.phase === 'offline') return 'Offline';
+  if (s.phase === 'error') return 'Sync issue';
+  return s.lastSynced ? 'Synced' : 'Connecting';
+}
+
+function SidebarSync() {
+  const s = useSyncStatus();
+  const bad = s.phase === 'error' || s.phase === 'offline';
+  return <div className={`sidebar-foot small ${bad ? 'warn-text' : 'faint'}`}>{syncLabel(s)}</div>;
+}
+
 function AccountButton() {
   const { session, signOut } = useAuth();
   const s = useSyncStatus();
@@ -88,6 +103,7 @@ function AccountButton() {
       <button className={`btn ghost sm ${bad ? 'warn-text' : ''}`} onClick={() => setOpen(true)} aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
         <Icon size={17} className={s.phase === 'syncing' ? 'spin' : undefined} />
         <span className="hide-phone">{syncLabel(s)}</span>
+        <span className="show-phone">{shortSyncLabel(s)}</span>
       </button>
       {open && (
         <Modal
@@ -150,7 +166,7 @@ function Shell() {
             {label}
           </NavLink>
         ))}
-        <div className="sidebar-foot faint small">Synced to your account.</div>
+        <SidebarSync />
       </aside>
       <div className="main">
         <header className="topbar">

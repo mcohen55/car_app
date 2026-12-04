@@ -67,18 +67,20 @@ export default function DashboardPage() {
             </>
           ) : (
             <>
-              <button className="btn" onClick={() => obd.connect('demo', active.id)} disabled={status === 'connecting'}><PlayCircle size={16} />Try demo</button>
-              <button className="btn primary" onClick={() => obd.connect('ble', active.id)} disabled={!canBle || status === 'connecting'}>
-                <Bluetooth size={16} />{status === 'connecting' ? 'Connecting…' : 'Connect adapter'}
-              </button>
+              <button className={`btn ${canBle ? '' : 'primary'}`} onClick={() => obd.connect('demo', active.id)} disabled={status === 'connecting'}><PlayCircle size={16} />Try demo</button>
+              {canBle && (
+                <button className="btn primary" onClick={() => obd.connect('ble', active.id)} disabled={status === 'connecting'}>
+                  <Bluetooth size={16} />{status === 'connecting' ? 'Connecting…' : 'Connect adapter'}
+                </button>
+              )}
             </>
           )}
         </div>
       </div>
 
       {!canBle && !connected && (
-        <div className="banner warn">
-          {isIos() ? <Smartphone size={18} color="var(--warn)" /> : <Laptop size={18} color="var(--warn)" />}
+        <div className="banner">
+          {isIos() ? <Smartphone size={18} color="var(--info)" /> : <Laptop size={18} color="var(--info)" />}
           <div className="small">
             {isIos()
               ? 'iPhone browsers can’t talk to Bluetooth adapters. The iPhone app version will handle this; until then, use Chrome or Edge on your computer, or try the demo.'

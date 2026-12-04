@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Download, History, Info, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, History, Info, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
 import { useVehicles } from '../state/vehicle';
 import { useDueList, useServices } from '../state/useDue';
 import type { DueStatus } from '../lib/maintenance';
-import { DuePill, Empty, Field, Modal, fmtDate, fmtMiles } from '../components/ui';
+import { ConfirmModal, DuePill, Empty, Field, Modal, fmtDate, fmtMiles, useIsPhone } from '../components/ui';
 
 const intervalText = (i: ScheduleItem) => {
   const parts = [];
@@ -103,8 +103,10 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
     await db.vehicles.update(vehicle.id, { schedule });
     onClose();
   };
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const remove = async () => {
-    if (!item || !confirmDelete()) return;
+    if (!item) return;
+    if (!confirmRemove) return setConfirmRemove(true);
     await db.vehicles.update(vehicle.id, { schedule: vehicle.schedule.filter((i) => i.id !== item.id) });
     onClose();
   };
@@ -114,7 +116,7 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
       onClose={onClose}
       footer={
         <>
-          {item && <button className="btn danger" onClick={remove}><Trash2 size={16} />Remove</button>}
+          {item && <button className="btn danger" onClick={remove}><Trash2 size={16} />{confirmRemove ? 'Tap again to remove' : 'Remove'}</button>}
           <span className="spacer" />
           <button className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary" disabled={!f.name || (!f.miles && !f.months)} onClick={save}>Save</button>
@@ -131,8 +133,6 @@ function EditItemModal({ vehicle, item, onClose }: { vehicle: Vehicle; item?: Sc
   );
 }
 
-// Only used for destructive actions; keeps the flow simple without a custom dialog.
-const confirmDelete = () => window.confirm('Remove this? This cannot be undone.');
 
 function DueRow({ d, onDone, onEdit }: { d: DueStatus; onDone: () => void; onEdit: () => void }) {
   const barClass = d.state === 'overdue' ? 'bad' : d.state === 'soon' ? 'warn' : '';
@@ -242,6 +242,9 @@ export default function MaintenancePage() {
   const [log, setLog] = useState<{ preselect?: string[] } | null>(null);
   const [edit, setEdit] = useState<{ item?: ScheduleItem } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [more, setMore] = useState(false);
+  const [deleting, setDeleting] = useState<ServiceRecord | null>(null);
+  const phone = useIsPhone();
 
   if (!active)
     return (
@@ -259,8 +262,14 @@ export default function MaintenancePage() {
           <p className="dim">At {fmtMiles(active.odometer)} miles · {template?.label ?? 'Custom schedule'}</p>
         </div>
         <div className="row wrap">
-          <button className="btn" onClick={() => setImporting(true)}><Upload size={16} />Import history</button>
-          <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
+          {phone ? (
+            <button className="btn" onClick={() => setMore(true)} aria-label="More actions"><MoreHorizontal size={16} />More</button>
+          ) : (
+            <>
+              <button className="btn" onClick={() => setImporting(true)}><Upload size={16} />Import history</button>
+              <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
+            </>
+          )}
           <button className="btn primary" onClick={() => setLog({})}><Wrench size={16} />Log service</button>
         </div>
       </div>
@@ -303,7 +312,7 @@ export default function MaintenancePage() {
                   </div>
                   <div className="small dim">{[s.shop, s.cost != null && `$${s.cost.toFixed(2)}`, s.notes].filter(Boolean).join(' · ')}</div>
                 </div>
-                <button className="btn ghost sm" aria-label="Delete record" onClick={() => confirmDelete() && db.services.delete(s.id)}><Trash2 size={15} /></button>
+                <button className="btn ghost sm" aria-label="Delete record" onClick={() => setDeleting(s)}><Trash2 size={15} /></button>
               </div>
             ))}
           </div>
@@ -314,6 +323,21 @@ export default function MaintenancePage() {
 
       {log && <LogServiceModal vehicle={active} preselect={log.preselect} onClose={() => setLog(null)} />}
       {importing && <ImportModal vehicle={active} existing={services ?? []} onClose={() => setImporting(false)} />}
+      {more && (
+        <Modal title="More" onClose={() => setMore(false)}>
+          <button className="btn lg" onClick={() => { setMore(false); setImporting(true); }}><Upload size={18} />Import history</button>
+          <button className="btn lg" onClick={() => { setMore(false); setEdit({}); }}><Plus size={18} />Add maintenance item</button>
+        </Modal>
+      )}
+      {deleting && (
+        <ConfirmModal
+          title="Delete this service record?"
+          body={`${fmtDate(deleting.date)} at ${fmtMiles(deleting.odometer)} mi. This can’t be undone.`}
+          confirmLabel="Delete"
+          onConfirm={() => db.services.delete(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {edit && <EditItemModal vehicle={active} item={edit.item} onClose={() => setEdit(null)} />}
     </>
   );
