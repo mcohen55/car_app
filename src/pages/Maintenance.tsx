@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Download, History, Info, Pencil, Plus, Trash2, Upload, Wrench } from 'lucide-react';
+import { BookOpen, Check, Download, FileText, History, Info, Pencil, Plus, ScanLine, Trash2, Upload, Wrench } from 'lucide-react';
 import { historyToCsv, rowsFromCsv, type ImportRow } from '../lib/importer';
 import { db, today, type ServiceRecord, type Vehicle } from '../db';
 import { TEMPLATES, parseMinderCode, type ScheduleItem } from '../data/schedules';
 import { useVehicles } from '../state/vehicle';
-import { useDueList, useServices } from '../state/useDue';
+import { useDueList, useEstimates, useServices } from '../state/useDue';
 import type { DueStatus } from '../lib/maintenance';
 import { DuePill, Empty, Field, Modal, fmtDate, fmtMiles } from '../components/ui';
+import { EditRecordModal, ScanModal } from '../components/ScanDocument';
+import { money } from '../lib/scan';
 
 const intervalText = (i: ScheduleItem) => {
   const parts = [];
@@ -226,6 +228,54 @@ function ImportModal({ vehicle, existing, onClose }: { vehicle: Vehicle; existin
   );
 }
 
+/** A service or estimate, with its line items when it came from a scan. */
+function RecordRow({ r, vehicle, estimate, onEdit, onDone }: { r: ServiceRecord; vehicle: Vehicle; estimate?: boolean; onEdit: () => void; onDone?: () => void }) {
+  const names = r.itemIds.map((id) => vehicle.schedule.find((i) => i.id === id)?.name ?? id).join(', ');
+  const title = names || r.summary || 'Repair / other work';
+  const lines = r.lineItems ?? [];
+  const fixable = lines.filter((l) => l.category === 'labor' || l.category === 'part' || l.category === 'other');
+  return (
+    <div className="list-item" style={{ alignItems: 'flex-start' }}>
+      <div style={{ width: 96 }} className="small dim">{fmtDate(r.date)}{r.odometer ? <><br />{fmtMiles(r.odometer)} mi</> : null}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600 }}>
+          {r.minderCode && <span className="kbd" style={{ marginRight: 6 }}>{r.minderCode}</span>}
+          {title}
+        </div>
+        {names && r.summary && <div className="small dim">{r.summary}</div>}
+        <div className="small dim">{[r.shop, r.cost != null && money(r.cost), r.notes].filter(Boolean).join(' · ')}</div>
+        {lines.length > 0 && (
+          <details className="lines-view">
+            <summary className="small"><FileText size={13} />{lines.length} line item{lines.length === 1 ? '' : 's'}{r.documentNumber ? ` · #${r.documentNumber}` : ''}</summary>
+            <table className="small">
+              <tbody>
+                {lines.map((l, i) => (
+                  <tr key={i}>
+                    <td>
+                      {l.description}
+                      {l.partNumber && <span className="faint mono"> {l.partNumber}</span>}
+                      {estimate && fixable.includes(l) && (
+                        <> · <Link to={`/fix/new?q=${encodeURIComponent(l.description)}`}>Fix it myself?</Link></>
+                      )}
+                    </td>
+                    <td className="faint">{l.category}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{money(l.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </div>
+      <div className="row due-actions">
+        <button className="btn ghost sm" aria-label="Edit" onClick={onEdit}><Pencil size={15} /></button>
+        <button className="btn ghost sm" aria-label="Delete" onClick={() => confirmDelete() && db.services.delete(r.id)}><Trash2 size={15} /></button>
+        {onDone && <button className="btn sm" onClick={onDone} title="The work was done: move it to service history"><Check size={15} />Mark done</button>}
+      </div>
+    </div>
+  );
+}
+
 function exportHistory(vehicle: Vehicle, records: ServiceRecord[]) {
   const blob = new Blob([historyToCsv(records, vehicle.schedule)], { type: 'text/csv' });
   const a = document.createElement('a');
@@ -236,9 +286,12 @@ function exportHistory(vehicle: Vehicle, records: ServiceRecord[]) {
 }
 
 export default function MaintenancePage() {
-  const { active } = useVehicles();
+  const { active, vehicles } = useVehicles();
   const due = useDueList(active);
   const services = useServices(active?.id);
+  const estimates = useEstimates(active?.id);
+  const [scanning, setScanning] = useState(false);
+  const [editing, setEditing] = useState<{ record: ServiceRecord; markDone?: boolean } | null>(null);
   const [log, setLog] = useState<{ preselect?: string[] } | null>(null);
   const [edit, setEdit] = useState<{ item?: ScheduleItem } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -259,7 +312,7 @@ export default function MaintenancePage() {
           <p className="dim">At {fmtMiles(active.odometer)} miles · {template?.label ?? 'Custom schedule'}</p>
         </div>
         <div className="row wrap">
-          <button className="btn" onClick={() => setImporting(true)}><Upload size={16} />Import history</button>
+          <button className="btn" onClick={() => setScanning(true)}><ScanLine size={16} />Scan bill or estimate</button>
           <button className="btn" onClick={() => setEdit({})}><Plus size={16} />Add item</button>
           <button className="btn primary" onClick={() => setLog({})}><Wrench size={16} />Log service</button>
         </div>
@@ -286,33 +339,42 @@ export default function MaintenancePage() {
       </div>
       {template && <p className="small faint">Intervals from: {template.source}. Check them against your owner’s manual and tap the pencil to change any of them.</p>}
 
+      {!!estimates?.length && (
+        <div className="card">
+          <div className="card-head">
+            <h2>Estimates</h2>
+            <span className="small faint">Quotes for work not done yet</span>
+          </div>
+          <div className="list">
+            {estimates.map((e) => (
+              <RecordRow key={e.id} r={e} vehicle={active} estimate onEdit={() => setEditing({ record: e })} onDone={() => setEditing({ record: e, markDone: true })} />
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-head">
           <h2>Service history</h2>
-          {!!services?.length && <button className="btn ghost sm" onClick={() => exportHistory(active, services)}><Download size={15} />Export CSV</button>}
+          <div className="row">
+            <button className="btn ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Import CSV</button>
+            {!!services?.length && <button className="btn ghost sm" onClick={() => exportHistory(active, services)}><Download size={15} />Export CSV</button>}
+          </div>
         </div>
         {services?.length ? (
           <div className="list">
             {services.map((s) => (
-              <div key={s.id} className="list-item" style={{ alignItems: 'flex-start' }}>
-                <div style={{ width: 96 }} className="small dim">{fmtDate(s.date)}<br />{fmtMiles(s.odometer)} mi</div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600 }}>
-                    {s.minderCode && <span className="kbd" style={{ marginRight: 6 }}>{s.minderCode}</span>}
-                    {s.itemIds.map((id) => active.schedule.find((i) => i.id === id)?.name ?? id).join(', ')}
-                  </div>
-                  <div className="small dim">{[s.shop, s.cost != null && `$${s.cost.toFixed(2)}`, s.notes].filter(Boolean).join(' · ')}</div>
-                </div>
-                <button className="btn ghost sm" aria-label="Delete record" onClick={() => confirmDelete() && db.services.delete(s.id)}><Trash2 size={15} /></button>
-              </div>
+              <RecordRow key={s.id} r={s} vehicle={active} onEdit={() => setEditing({ record: s })} />
             ))}
           </div>
         ) : (
-          <p className="small dim">Nothing logged yet.</p>
+          <p className="small dim">Nothing logged yet. Tap <b>Scan bill or estimate</b> to add past visits from your paperwork.</p>
         )}
       </div>
 
       {log && <LogServiceModal vehicle={active} preselect={log.preselect} onClose={() => setLog(null)} />}
+      {scanning && vehicles && <ScanModal vehicle={active} vehicles={vehicles} onClose={() => setScanning(false)} />}
+      {editing && vehicles && <EditRecordModal record={editing.record} markDone={editing.markDone} vehicles={vehicles} onClose={() => setEditing(null)} />}
       {importing && <ImportModal vehicle={active} existing={services ?? []} onClose={() => setImporting(false)} />}
       {edit && <EditItemModal vehicle={active} item={edit.item} onClose={() => setEdit(null)} />}
     </>
