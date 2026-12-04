@@ -10,6 +10,8 @@ import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles, vehicleTitle } from './state/vehicle';
 import GaragePage from './pages/Garage';
 import { Brand } from './components/Brand';
+import { TestSiteBanner, WhatsNewModal } from './components/WhatsNew';
+import { shortVersionLabel, versionLabel } from './lib/release';
 import DashboardPage from './pages/Dashboard';
 import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
@@ -90,8 +92,15 @@ function shortSyncLabel(s: ReturnType<typeof useSyncStatus>) {
 
 function SidebarSync() {
   const s = useSyncStatus();
+  const [whatsNew, setWhatsNew] = useState(false);
   const bad = s.phase === 'error' || s.phase === 'offline';
-  return <div className={`sidebar-foot small ${bad ? 'warn-text' : 'faint'}`}>{syncLabel(s)}</div>;
+  return (
+    <div className="sidebar-foot small">
+      <div className={bad ? 'warn-text' : 'faint'}>{syncLabel(s)}</div>
+      <button className="linkish faint version-link" onClick={() => setWhatsNew(true)} title="See what's new">{shortVersionLabel()}</button>
+      {whatsNew && <WhatsNewModal onClose={() => setWhatsNew(false)} />}
+    </div>
+  );
 }
 
 function AccountButton() {
@@ -99,6 +108,7 @@ function AccountButton() {
   const s = useSyncStatus();
   const [open, setOpen] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [whatsNew, setWhatsNew] = useState(false);
   const bad = s.phase === 'error' || s.phase === 'offline';
   const Icon = bad ? CloudOff : s.phase === 'syncing' ? RefreshCw : Cloud;
   return (
@@ -140,6 +150,13 @@ function AccountButton() {
               {s.pending > 0 && <div className="small faint">{s.pending} change{s.pending === 1 ? '' : 's'} waiting to upload</div>}
               {s.phase === 'error' && s.error && <div className="small faint">{s.error}</div>}
             </div>
+            <div>
+              <div className="stat-label">App version</div>
+              <div className="version-row">
+                <span>{versionLabel()}</span>
+                <button className="btn ghost sm" onClick={() => setWhatsNew(true)}>What's new</button>
+              </div>
+            </div>
             <p className="small dim">
               Everything you add here is saved to your account and shows up on any device where you sign in. Manual PDFs stay on the device you added them on; their searchable text syncs.
             </p>
@@ -149,6 +166,7 @@ function AccountButton() {
           </div>
         </Modal>
       )}
+      {whatsNew && <WhatsNewModal onClose={() => setWhatsNew(false)} />}
     </>
   );
 }
@@ -222,6 +240,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <TestSiteBanner />
         <Gate />
       </AuthProvider>
     </BrowserRouter>

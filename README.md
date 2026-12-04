@@ -22,6 +22,10 @@ The `records` table must accept the `guides` kind (`supabase/migrations/20261204
 
 All data is stored on the device (IndexedDB). Nothing is sent to a server.
 
+## Versions and releases
+
+The app is versioned (see `package.json`) and its plain-English release notes live in `CHANGELOG.md`, which the app shows under Account > What's new. Changes go to the `staging` branch and the test site first, then to `main` and the real app. See [RELEASING.md](RELEASING.md).
+
 ## Running it
 
 ```bash
