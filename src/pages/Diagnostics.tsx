@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, BookOpen, Hammer, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
+import { AlertTriangle, BookOpen, Download, X, Hammer, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { explainCode, isValidCode } from '../lib/obd/dtc';
@@ -9,14 +9,20 @@ import { SEVERITY_TEXT } from '../data/dtcCodes';
 import type { MonitorStatus } from '../lib/obd/pids';
 import { db } from '../db';
 import { Empty, Modal, fmtDate } from '../components/ui';
+import { CarScannerImportModal } from '../components/CarScannerImport';
+import type { ScanCode } from '../lib/carscanner';
 
 const SEV_CLASS = { high: 'bad', medium: 'warn', low: 'info', unknown: '' } as const;
 const SEV_LABEL = { high: 'Serious', medium: 'Moderate', low: 'Minor', unknown: 'Unknown' } as const;
 
-function CodeCard({ code, kind }: { code: string; kind?: 'stored' | 'pending' }) {
+function CodeCard({ code, kind, detail }: { code: string; kind?: 'stored' | 'pending'; detail?: ScanCode }) {
   const e = explainCode(code);
+  // Car Scanner knows many manufacturer codes our list doesn't; prefer its wording when ours is generic.
+  const theirs = detail?.description;
+  const title = theirs && !e.known ? theirs : e.title;
+  const q = e.searchTerms.length ? e.searchTerms[0] : !e.known && theirs ? theirs : e.code;
+  const desc = !e.known && theirs ? `&desc=${encodeURIComponent(theirs)}` : '';
   const nav = useNavigate();
-  const q = e.searchTerms.length ? e.searchTerms[0] : e.code;
   return (
     <div className="card stack" style={{ gap: 12 }}>
       <div className="row wrap" style={{ gap: 10 }}>
@@ -25,11 +31,13 @@ function CodeCard({ code, kind }: { code: string; kind?: 'stored' | 'pending' })
         {kind === 'pending' && <span className="pill">Pending</span>}
         <span className="spacer" />
         <button className="btn sm" onClick={() => nav(`/manual?q=${encodeURIComponent(q)}&code=${e.code}`)}><BookOpen size={15} />Find in manual</button>
-        <button className="btn sm primary" onClick={() => nav(`/fix/new?code=${e.code}`)}><Hammer size={15} />Fix it myself</button>
+        <button className="btn sm primary" onClick={() => nav(`/fix/new?code=${e.code}${desc}`)}><Hammer size={15} />Fix it myself</button>
       </div>
       <div>
-        <h3 style={{ fontSize: 17 }}>{e.title}</h3>
-        <p className="small dim" style={{ marginTop: 4 }}>{e.system}{e.subsystem ? ` · ${e.subsystem}` : ''}{!e.generic && ' · manufacturer specific'}</p>
+        <h3 style={{ fontSize: 17 }}>{title}</h3>
+        <p className="small dim" style={{ marginTop: 4 }}>{e.system}{e.subsystem ? ` · ${e.subsystem}` : ''}{!e.generic && ' · manufacturer specific'}{detail?.module ? ` · reported by ${detail.module}` : ''}</p>
+        {theirs && title !== theirs && <p className="small dim" style={{ marginTop: 4 }}>Car Scanner: {theirs}</p>}
+        {detail?.status && <p className="small dim" style={{ marginTop: 4 }}>Status: {detail.status}</p>}
       </div>
       <p className="small">{SEVERITY_TEXT[e.severity]}</p>
       {(e.causes.length > 0 || e.symptoms.length > 0) && (
@@ -81,6 +89,10 @@ export default function DiagnosticsPage() {
   const [scanning, setScanning] = useState(false);
   const [err, setErr] = useState<string>();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const scanId = Number(params.get('scan')) || undefined;
+  const saved = useLiveQuery(() => (scanId ? db.scans.get(scanId) : undefined), [scanId]);
   const history = useLiveQuery(() => (active ? db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date') : []), [active?.id]);
 
   const connected = obd.status === 'connected';
@@ -89,6 +101,7 @@ export default function DiagnosticsPage() {
     setErr(undefined);
     try {
       setResult(await obd.readCodes());
+      setParams({}, { replace: true });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -111,6 +124,7 @@ export default function DiagnosticsPage() {
           <h1>Trouble codes</h1>
         </div>
         <div className="row wrap">
+          {active && <button className="btn" onClick={() => setImporting(true)}><Download size={16} />Import from Car Scanner</button>}
           {connected ? (
             <>
               {result && total > 0 && <button className="btn" onClick={() => setConfirmClear(true)}><Eraser size={16} />Clear codes</button>}
@@ -136,6 +150,8 @@ export default function DiagnosticsPage() {
       )}
       {result?.monitors && <Readiness m={result.monitors} />}
 
+      {!result && saved && saved.vehicleId === active?.id && <SavedScan scan={saved} onClose={() => setParams({}, { replace: true })} />}
+
       <div className="card">
         <div className="card-head"><h2>Look up a code</h2></div>
         <div className="row">
@@ -152,8 +168,8 @@ export default function DiagnosticsPage() {
           <div className="card-head"><h2>Scan history</h2></div>
           <div className="list">
             {history.slice(0, 10).map((s) => (
-              <div key={s.id} className="list-item">
-                <span className="small dim" style={{ width: 100 }}>{fmtDate(s.date)}</span>
+              <div key={s.id} className={`list-item ${s.id === scanId ? 'selected' : ''}`}>
+                <button className="linkish small dim" style={{ width: 100, textAlign: 'left' }} onClick={() => { setResult(undefined); setParams({ scan: String(s.id) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} title="Open this scan">{fmtDate(s.date)}{s.source === 'carscanner' && <span className="faint" style={{ display: 'block', fontSize: 11 }}>Car Scanner</span>}</button>
                 <div className="row wrap" style={{ flex: 1, gap: 6 }}>
                   {s.cleared ? <span className="pill">Codes cleared</span> : s.stored.length + s.pending.length === 0 ? <span className="pill ok">No codes</span> : [...s.stored, ...s.pending].map((c) => <button key={c} className="code-chip" style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setLookup(c)}>{c}</button>)}
                 </div>
@@ -163,6 +179,8 @@ export default function DiagnosticsPage() {
         </div>
       )}
 
+      {importing && active && <CarScannerImportModal vehicle={active} onClose={() => setImporting(false)} />}
+
       {confirmClear && (
         <Modal title="Clear trouble codes?" onClose={() => setConfirmClear(false)} footer={<><button className="btn ghost" onClick={() => setConfirmClear(false)}>Cancel</button><button className="btn primary" onClick={clear}>Clear codes</button></>}>
           <p>This turns off the check engine light and erases the codes and freeze-frame data. If the problem is still there, the light will come back.</p>
@@ -170,5 +188,35 @@ export default function DiagnosticsPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** A scan saved earlier (for example one imported from Car Scanner), shown like a fresh one. */
+function SavedScan({ scan, onClose }: { scan: import('../db').DtcScan; onClose: () => void }) {
+  const detailFor = (code: string) => scan.details?.find((d) => d.code === code);
+  const total = scan.stored.length + scan.pending.length;
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <h2>Scan from {fmtDate(scan.date)}</h2>
+          <p className="small dim">
+            {scan.source === 'carscanner' ? 'Imported from Car Scanner' : 'Scanned in WrenchBuddy'}
+            {scan.modules?.length ? ` · ${scan.modules.length} module${scan.modules.length === 1 ? '' : 's'} checked` : ''}
+          </p>
+        </div>
+        <button className="btn ghost sm" onClick={onClose} aria-label="Close scan"><X size={18} /></button>
+      </div>
+      {scan.cleared ? (
+        <div className="card"><p className="small dim">Codes were cleared on this day.</p></div>
+      ) : total === 0 ? (
+        <div className="card"><Empty icon={<CheckCircle2 size={24} color="var(--ok)" />} title="No trouble codes"><p className="small dim">Nothing was stored or pending in this scan.</p></Empty></div>
+      ) : (
+        <>
+          {scan.stored.map((c) => <CodeCard key={c} code={c} kind="stored" detail={detailFor(c)} />)}
+          {scan.pending.map((c) => <CodeCard key={c} code={c} kind="pending" detail={detailFor(c)} />)}
+        </>
+      )}
+    </div>
   );
 }

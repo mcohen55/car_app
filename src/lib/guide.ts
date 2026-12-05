@@ -77,7 +77,9 @@ export function topicFromParams(p: URLSearchParams, vehicle?: Vehicle): GuideTop
   const code = p.get('code')?.trim().toUpperCase();
   if (code) {
     const e = explainCode(code);
-    return { kind: 'code', code, text: e.known ? e.title : `${code} (${e.system})` };
+    // A description from another scanner (e.g. Car Scanner) beats a bare code for codes not in our list.
+    const desc = p.get('desc')?.trim().slice(0, 160);
+    return { kind: 'code', code, text: e.known ? e.title : desc ? `${code}: ${desc}` : `${code} (${e.system})` };
   }
   const itemId = p.get('item');
   if (itemId) {

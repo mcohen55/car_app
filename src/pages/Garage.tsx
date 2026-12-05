@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronRight, Fuel, Pencil } from 'lucide-react';
+import { ChevronRight, Download, Fuel, Pencil } from 'lucide-react';
+import { CarScannerImportModal } from '../components/CarScannerImport';
+import { driveWhen } from '../lib/drives';
 import { db, today, type Vehicle } from '../db';
 import { templateFor } from '../data/schedules';
 import { fuelEconomy } from '../lib/maintenance';
@@ -199,7 +201,7 @@ function Ring({ progress, state }: { progress: number; state: DueStatus['state']
 }
 
 function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
-  const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | 'log' | null>(null);
+  const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | 'log' | 'import' | null>(null);
   const due = useDueList(vehicle);
   const fills = useLiveQuery(() => db.fuel.where('vehicleId').equals(vehicle.id).toArray(), [vehicle.id]);
   const history = useServices(vehicle.id);
@@ -287,23 +289,28 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
           </div>
         </section>
         <section className="section">
-          <div className="group-title">Recent drives<Link to="/dashboard">Drive</Link></div>
+          <div className="group-title">Recent drives{trips?.length ? <Link to="/car/drives">See all</Link> : <Link to="/dashboard">Drive</Link>}</div>
           <div className="group">
             {trips?.length ? (
               trips.slice(0, 4).map((t) => (
-                <div key={t.id} className="group-row">
-                  <span style={{ flex: 1 }}>{new Date(t.startedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
-                  <span className="dim">{t.miles.toFixed(1)} mi{t.avgMpg ? ` · ${t.avgMpg} mpg` : ''}</span>
-                </div>
+                <Link key={t.id} to={`/car/drives/${t.id}`} className="group-row">
+                  <span style={{ flex: 1, minWidth: 0 }} className="one-line">{driveWhen(t)}</span>
+                  <span className="dim" style={{ whiteSpace: 'nowrap' }}>{t.miles.toFixed(1)} mi{t.avgMpg ? ` · ${t.avgMpg} mpg` : ''}</span>
+                  <ChevronRight size={16} className="chev" />
+                </Link>
               ))
             ) : (
               <Link to="/dashboard" className="group-row"><span style={{ flex: 1 }}>No drives yet</span><ChevronRight size={16} className="chev" /></Link>
             )}
           </div>
-          <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setModal('fuel')}><Fuel size={16} />Log fill-up</button>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <button className="btn" onClick={() => setModal('import')}><Download size={16} />Import from Car Scanner</button>
+            <button className="btn" onClick={() => setModal('fuel')}><Fuel size={16} />Log fill-up</button>
+          </div>
         </section>
       </div>
 
+      {modal === 'import' && <CarScannerImportModal vehicle={vehicle} onClose={() => setModal(null)} />}
       {modal === 'odo' && <OdometerModal vehicle={vehicle} onClose={() => setModal(null)} />}
       {modal === 'fuel' && <FuelModal vehicle={vehicle} onClose={() => setModal(null)} />}
       {modal === 'edit' && <VehicleForm vehicle={vehicle} onClose={() => setModal(null)} />}
