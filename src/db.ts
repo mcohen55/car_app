@@ -85,6 +85,16 @@ export interface Trip extends Synced {
   miles: number;
   avgMpg?: number;
   maxRpm?: number;
+  /** Set for drives imported from the Car Scanner app. Live drives recorded here leave it out. */
+  source?: 'carscanner';
+  fileName?: string;
+  durationSec?: number;
+  avgMph?: number;
+  maxMph?: number;
+  idleSec?: number;
+  maxCoolantF?: number;
+  /** Every sensor in the recording, resampled to at most a few hundred points (see lib/carscanner.ts). */
+  recording?: import('./lib/carscanner').TripRecording;
 }
 
 export interface DtcScan extends Synced {
@@ -95,6 +105,12 @@ export interface DtcScan extends Synced {
   pending: string[];
   milOn?: boolean;
   cleared?: boolean;
+  /** Set for code reports imported from the Car Scanner app. */
+  source?: 'carscanner';
+  /** Car Scanner's own wording, status and module for each code. */
+  details?: import('./lib/carscanner').ScanCode[];
+  /** Computers in the car that answered, including ones with no codes. */
+  modules?: string[];
 }
 
 export interface Manual extends Synced {

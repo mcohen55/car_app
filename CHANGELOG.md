@@ -7,6 +7,12 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 1.4.0 (December 5, 2026)
+
+- **Import drives from Car Scanner**: share a recording from the Car Scanner app as CSV and bring it in from your car's page. Every sensor it logged is kept, shown as graphs you can touch to read, with a summary (miles, MPG, idling, hottest coolant) and plain-English notes on anything worth a look, like a lean-running engine or low charging voltage.
+- **Import trouble codes from Car Scanner**: paste or upload Car Scanner's trouble code report on the Trouble codes screen. Codes from every module are saved with Car Scanner's own description, and each one links to the manual and a fix-it guide.
+- **Drives page**: tap any drive on your car's page to see it, or "See all" for every drive.
+
 ## 1.3.0 (December 5, 2026)
 
 - **Live data on your iPhone**: open WrenchBuddy in the free Bluefy browser to connect your OBD adapter from your phone. The screen stays on while you're connected, so a phone on the dash keeps reading the car.

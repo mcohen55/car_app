@@ -390,3 +390,48 @@ div.tile { cursor: default; }
 
 /* An uploaded car picture (plain backdrop already made transparent). */
 .car-pic { display: block; width: 100%; aspect-ratio: 7 / 3.4; object-fit: contain; }
+
+/* ---------- Car Scanner import and drives ---------- */
+.import-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.import-choice { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: var(--radius-sm); background: var(--bg-elev); border: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.import-choice:hover { border-color: var(--accent); }
+.import-choice svg { color: var(--accent); flex: none; }
+.import-choice span { display: flex; flex-direction: column; gap: 2px; }
+.import-choice small { font-size: 13px; }
+@media (max-width: 480px) { .import-choices { grid-template-columns: minmax(0, 1fr); } }
+.help-steps { background: var(--bg-elev); border-radius: var(--radius-sm); padding: 4px 14px; }
+.help-steps summary { list-style: none; display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--accent); font-weight: 500; }
+.help-steps summary::-webkit-details-marker { display: none; }
+.help-steps summary svg { transition: transform 0.15s ease; }
+.help-steps[open] summary svg { transform: rotate(180deg); }
+.help-steps[open] { padding-bottom: 14px; }
+.help-steps ol { margin: 6px 0 6px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.drive-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .drive-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.charts { display: flex; flex-direction: column; gap: 18px; }
+.chart { display: flex; flex-direction: column; gap: 6px; }
+.chart-head { display: flex; align-items: baseline; gap: 8px; }
+.chart-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+.chart-name { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-now { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.chart-now small { font-size: 13px; font-weight: 500; color: var(--text-dim); margin-left: 3px; }
+.chart-plot { touch-action: pan-y; cursor: crosshair; border-bottom: 0.5px solid var(--line); }
+.chart-plot svg { display: block; overflow: visible; }
+.chart-foot { display: flex; gap: 14px; }
+.chart-axis { position: relative; height: 16px; }
+.chart-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chart-axis span:first-child { transform: none; }
+.sensor-table-wrap { padding: 4px 16px; overflow-x: auto; }
+.sensor-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sensor-table th { text-align: right; font-size: 12px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; padding: 10px 0 6px 12px; }
+.sensor-table td { text-align: right; padding: 9px 0 9px 12px; border-top: 0.5px solid var(--line); white-space: nowrap; }
+.sensor-table th:first-child, .sensor-table td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.sensor-table tr.clickable { cursor: pointer; }
+.sensor-table tr.clickable:hover td { color: var(--accent); }
+.list-item.selected { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+@media (max-width: 640px) {
+  .chip-row { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip-row .chip { flex: none; }
+}
