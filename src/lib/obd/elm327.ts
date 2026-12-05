@@ -9,10 +9,12 @@ export interface ObdTransport {
 }
 
 // Service UUIDs used by common BLE ELM327 adapters (Veepeak, Vgate, vLinker, OBDLink CX).
+// Written out in full: some iPhone Web Bluetooth browsers (Bluefy) don't accept the short numeric form.
+const full = (short: number) => `0000${short.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
 const SERVICES: BluetoothServiceUUID[] = [
-  0xfff0,
-  0xffe0,
-  0x18f0,
+  full(0xfff0),
+  full(0xffe0),
+  full(0x18f0),
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
 ];
 
@@ -28,22 +30,36 @@ export class Elm327Ble implements ObdTransport {
   private queue: Promise<unknown> = Promise.resolve();
 
   async connect(): Promise<void> {
-    const device = await navigator.bluetooth.requestDevice({
-      filters: [
-        ...SERVICES.map((s) => ({ services: [s] })),
-        { namePrefix: 'VEEPEAK' },
-        { namePrefix: 'OBD' },
-        { namePrefix: 'V-LINK' },
-        { namePrefix: 'vLinker' },
-      ],
-      optionalServices: SERVICES,
-    });
+    let device: BluetoothDevice;
+    try {
+      device = await navigator.bluetooth.requestDevice({
+        filters: [
+          ...SERVICES.map((s) => ({ services: [s] })),
+          { namePrefix: 'VEEPEAK' },
+          { namePrefix: 'OBD' },
+          { namePrefix: 'V-LINK' },
+          { namePrefix: 'vLinker' },
+        ],
+        optionalServices: SERVICES,
+      });
+    } catch (e) {
+      if (isUserCancel(e)) throw e;
+      // Some iPhone Bluetooth browsers reject the filtered search; fall back to listing every nearby device.
+      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+    }
     this.device = device;
     this.name = device.name || this.name;
     device.addEventListener('gattserverdisconnected', () => this.onDisconnect?.());
 
     const server = await device.gatt!.connect();
-    const services = await server.getPrimaryServices();
+    // Ask for all services at once; if the browser can't, ask for each known one.
+    let services: BluetoothRemoteGATTService[] = await server.getPrimaryServices().catch(() => []);
+    if (!services.length) {
+      for (const s of SERVICES) {
+        const svc = await server.getPrimaryService(s).catch(() => undefined);
+        if (svc) services.push(svc);
+      }
+    }
     let notifier: BluetoothRemoteGATTCharacteristic | undefined;
     for (const service of services) {
       const chars = await service.getCharacteristics().catch(() => []);
@@ -78,9 +94,9 @@ export class Elm327Ble implements ObdTransport {
           reject(new Error(`No response to ${cmd}`));
         }, timeoutMs);
         this.pending = { resolve, reject, timer };
-        const data = new TextEncoder().encode(cmd + '\r');
+        const data: BufferSource = new TextEncoder().encode(cmd + "\r") as Uint8Array<ArrayBuffer>;
         const w = this.writer!;
-        (w.properties.writeWithoutResponse ? w.writeValueWithoutResponse(data) : w.writeValueWithResponse(data)).catch(
+        writeChar(w, data).catch(
           (err) => {
             clearTimeout(timer);
             this.pending = undefined;
@@ -96,6 +112,33 @@ export class Elm327Ble implements ObdTransport {
   async disconnect() {
     this.device?.gatt?.disconnect();
   }
+}
+
+const isUserCancel = (e: unknown) => /cancel/i.test(String((e as Error)?.message ?? e));
+
+/** Turn a raw Bluetooth error into something a driver can act on. Returns '' when the user just cancelled. */
+export function friendlyBleError(e: unknown): string {
+  const name = (e as Error)?.name ?? '';
+  const msg = String((e as Error)?.message ?? e ?? '').trim();
+  if (isUserCancel(e)) return '';
+  if (/No response|could not talk to the car|serial service/i.test(msg)) return msg;
+  if (name === 'NotFoundError' || /no device|not found/i.test(msg))
+    return 'No adapter showed up. Make sure the adapter is plugged in, the ignition is on, and no other app (like Car Scanner) is connected to it, then try again.';
+  if (name === 'SecurityError' || name === 'NotAllowedError' || /permission|denied|unauthori[sz]ed/i.test(msg))
+    return 'This browser isn’t allowed to use Bluetooth. On iPhone, open Settings › Bluefy and turn on Bluetooth, then try again.';
+  if (/^\d+$/.test(msg) || /powered off|bluetooth.*(off|unavailable)|unsupported/i.test(msg))
+    return `Bluetooth isn’t ready (code ${msg || '?'}). Check that Bluetooth is on in Control Center and that Bluefy is allowed to use it (Settings › Bluefy › Bluetooth), then try again.`;
+  if (/disconnect|GATT/i.test(msg))
+    return 'The adapter dropped the connection while setting up. Unplug it for 5 seconds, plug it back in, and try again.';
+  return `Couldn’t connect to the adapter (${msg || name || 'unknown error'}). Unplug it for 5 seconds, plug it back in, and try again.`;
+}
+
+/** Write using whichever write call this browser has (older iPhone Web Bluetooth browsers only have writeValue). */
+function writeChar(w: BluetoothRemoteGATTCharacteristic, data: BufferSource): Promise<void> {
+  if (w.properties.writeWithoutResponse && typeof w.writeValueWithoutResponse === 'function')
+    return w.writeValueWithoutResponse(data);
+  if (typeof w.writeValueWithResponse === 'function') return w.writeValueWithResponse(data);
+  return w.writeValue(data);
 }
 
 /** Standard ELM327 setup: reset, echo/linefeeds/spaces/headers off, adaptive timing, auto protocol. */
