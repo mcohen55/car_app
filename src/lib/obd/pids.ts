@@ -96,8 +96,47 @@ export const EXTRA_PIDS: PidDef[] = [
   x('63', 'Engine reference torque', 'Nm', 2, word),
 ];
 
+/**
+ * A maker-specific sensor (OBD Mode 22), asked of one computer by its address. These aren't standard, so the app
+ * tries each one once on connect and keeps only what answers with a believable value.
+ */
+export interface MakerPidDef extends PidDef {
+  /** Which cars to try it on (matched against the vehicle's make). */
+  make: RegExp;
+  /** Mode 22 request without spaces, e.g. "221E1C". */
+  cmd: string;
+  /** Computer addresses to try, in order (e.g. 7E0 = engine computer, 7E1 = transmission). */
+  headers: string[];
+  /** Readings outside this range mean the guess was wrong for this car. */
+  plausible: [number, number];
+}
+
+export const MAKER_PIDS: MakerPidDef[] = [
+  {
+    // Ford's transmission fluid temperature. Signed 16-bit, 1/16 °C per step. The 2017 Explorer's transmission
+    // is run by the engine computer (7E0); some Fords use a separate transmission computer (7E1).
+    key: 'fordTft', pid: 'F1', label: 'Transmission fluid temp', unit: '°C', bytes: 2,
+    decode: (b) => signedWord(b) / 16,
+    make: /^ford|^lincoln|^mercury/i, cmd: '221E1C', headers: ['7E0', '7E1'], plausible: [-40, 180],
+  },
+];
+
+/** Decode a Mode 22 response ("62 1E 1C A B"). */
+export function decodeMaker(def: MakerPidDef, raw: string): number | null {
+  const prefix = '6' + def.cmd.slice(1);
+  for (const line of cleanLines(raw)) {
+    const idx = line.indexOf(prefix);
+    if (idx === -1) continue;
+    const bytes = hexToBytes(line.slice(idx + prefix.length));
+    if (bytes.length < def.bytes) continue;
+    const v = def.decode(bytes.slice(0, def.bytes));
+    return v >= def.plausible[0] && v <= def.plausible[1] ? v : null;
+  }
+  return null;
+}
+
 /** Every sensor the app knows, by key. */
-export const ALL_PIDS: PidDef[] = [...Object.values(PIDS), ...EXTRA_PIDS];
+export const ALL_PIDS: PidDef[] = [...Object.values(PIDS), ...EXTRA_PIDS, ...MAKER_PIDS];
 export const PID_BY_KEY: Record<string, PidDef> = Object.fromEntries(ALL_PIDS.map((d) => [d.key, d]));
 
 /** Supported-PID bitmaps to ask for on connect (01 00, 01 20, 01 40, 01 60). */

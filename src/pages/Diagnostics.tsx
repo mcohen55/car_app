@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, BookOpen, Download, X, Hammer, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search } from 'lucide-react';
+import { AlertTriangle, BookOpen, Download, X, Hammer, CheckCircle2, CircleDashed, Eraser, Leaf, ScanLine, Search, Zap } from 'lucide-react';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { explainCode, isValidCode } from '../lib/obd/dtc';
@@ -12,6 +12,7 @@ import { Empty, Modal, fmtDate } from '../components/ui';
 import { CarScannerImportModal } from '../components/CarScannerImport';
 import { fmtValue, type ScanCode } from '../lib/carscanner';
 import { freezeText, type FreezeFrame } from '../lib/obd/freeze';
+import { misfireVerdict, type CylinderMisfire } from '../lib/obd/mode06';
 
 const SEV_CLASS = { high: 'bad', medium: 'warn', low: 'info', unknown: '' } as const;
 const SEV_LABEL = { high: 'Serious', medium: 'Moderate', low: 'Minor', unknown: 'Unknown' } as const;
@@ -27,6 +28,39 @@ function FreezeFrameView({ f }: { f: FreezeFrame }) {
           <div key={v.label}><dt>{v.label}</dt><dd>{fmtValue(v.value, v.unit)}{v.unit && v.unit !== 'count' && <small> {v.unit}</small>}</dd></div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+const VERDICT_ICON = { ok: <CheckCircle2 size={18} color="var(--ok)" />, warn: <AlertTriangle size={18} color="var(--warn)" />, bad: <AlertTriangle size={18} color="var(--bad)" /> };
+
+/** Misfires per cylinder from the engine computer's own counters, with a plain-English read. */
+function MisfireCard({ cyls }: { cyls: CylinderMisfire[] }) {
+  const v = misfireVerdict(cyls);
+  const max = Math.max(10, ...cyls.map((c) => Math.max(c.recent ?? 0, c.average ?? 0)));
+  const nav = useNavigate();
+  return (
+    <div className="card">
+      <div className="card-head"><h2><Zap size={18} style={{ verticalAlign: -3, marginRight: 6 }} />Misfire check</h2></div>
+      <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
+        <span style={{ marginTop: 2 }}>{VERDICT_ICON[v.level]}</span>
+        <div><b>{v.title}</b><p className="small dim" style={{ margin: '2px 0 0' }}>{v.detail}</p></div>
+      </div>
+      <div className="misfire-bars" role="table" aria-label="Misfires per cylinder">
+        {cyls.map((c) => (
+          <div key={c.cylinder} className="misfire-row" role="row">
+            <span className="small" role="cell">Cylinder {c.cylinder}</span>
+            <span className="misfire-track" role="cell" aria-label={`${c.recent ?? 0} misfires this drive, ${c.average ?? 0} average`}>
+              <i className={`misfire-fill ${v.level !== 'ok' && Math.max(c.recent ?? 0, c.average ?? 0) >= 10 ? v.level : ''}`} style={{ width: `${(Math.max(c.recent ?? 0, c.average ?? 0) / max) * 100}%` }} />
+            </span>
+            <span className="small num" role="cell" style={{ minWidth: 64, textAlign: 'right' }}>{c.recent ?? '—'}<span className="faint"> / {c.average ?? '—'}</span></span>
+          </div>
+        ))}
+      </div>
+      <p className="small faint" style={{ margin: '10px 0 0' }}>Numbers are misfires in the latest drive / average over the last 10 drives, counted by the engine computer.</p>
+      {v.level !== 'ok' && (
+        <button className="btn sm" style={{ marginTop: 12 }} onClick={() => nav(`/fix/new?q=${encodeURIComponent(`${v.title}. Misfire counts per cylinder (latest/10-drive average): ${cyls.map((c) => `cyl ${c.cylinder} ${c.recent ?? '?'}/${c.average ?? '?'}`).join(', ')}`)}`)}><Hammer size={15} />Fix it myself</button>
+      )}
     </div>
   );
 }
@@ -105,7 +139,7 @@ export default function DiagnosticsPage() {
   const { active } = useVehicles();
   const obd = useObd();
   const [lookup, setLookup] = useState('');
-  const [result, setResult] = useState<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null }>();
+  const [result, setResult] = useState<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null; misfires: CylinderMisfire[] }>();
   const [scanning, setScanning] = useState(false);
   const [err, setErr] = useState<string>();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -168,6 +202,7 @@ export default function DiagnosticsPage() {
           </div>
         )
       )}
+      {!!result?.misfires.length && <MisfireCard cyls={result.misfires} />}
       {result?.monitors && <Readiness m={result.monitors} />}
 
       {!result && saved && saved.vehicleId === active?.id && <SavedScan scan={saved} onClose={() => setParams({}, { replace: true })} />}
@@ -237,6 +272,7 @@ function SavedScan({ scan, onClose }: { scan: import('../db').DtcScan; onClose: 
           {scan.pending.map((c) => <CodeCard key={c} code={c} kind="pending" detail={detailFor(c)} />)}
         </>
       )}
+      {!!scan.misfires?.length && <MisfireCard cyls={scan.misfires} />}
     </div>
   );
 }

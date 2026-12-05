@@ -74,6 +74,17 @@ export class DemoTransport implements ObdTransport {
       const d = this.codes.length ? this.data(ff[1], 14) : null;
       return r(d ? `42${ff[1]}00${d}` : 'NO DATA');
     }
+    // Mode 06 misfire counts: six cylinders, number 4 misfiring.
+    if (c === '06A0') return r('46A0FE000000');
+    const m6 = c.match(/^06A([2-7])$/);
+    if (m6) {
+      const mid = 'A' + m6[1];
+      const n = m6[1] === '5' ? 38 : m6[1] === '3' ? 2 : 0;
+      const rec = (tid: string, v: number) => mid + tid + '24' + hex(v, 2) + '0000' + 'FFFF';
+      return r('46' + rec('0B', Math.round(n * 0.7)) + rec('0C', n));
+    }
+    // Ford transmission temperature (Mode 22): warms a little behind the coolant.
+    if (c === '221E1C') return r('621E1C' + hex(Math.min(88, 30 + t * 1.2) * 16, 2));
     switch (c) {
       case '0101':
         return r('4101' + hex((this.codes.length ? 0x80 : 0) | this.codes.length) + '076500');
