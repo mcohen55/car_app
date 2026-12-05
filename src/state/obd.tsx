@@ -2,9 +2,10 @@ import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Elm327Ble, friendlyBleError, initElm, parseSupported, type ObdTransport } from '../lib/obd/elm327';
 import { DemoTransport } from '../lib/obd/simulator';
-import { EXTRA_PIDS, PIDS, SUPPORT_BASES, decodePid, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidDef, type PidKey } from '../lib/obd/pids';
+import { EXTRA_PIDS, MAKER_PIDS, PIDS, SUPPORT_BASES, decodeMaker, decodePid, type MakerPidDef, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidDef, type PidKey } from '../lib/obd/pids';
 import { parseDtcResponse } from '../lib/obd/dtc';
 import { readFreezeFrame, type FreezeFrame } from '../lib/obd/freeze';
+import { readMisfires, type CylinderMisfire } from '../lib/obd/mode06';
 import { AlertWatcher, DEFAULT_ALERTS, beep, crossedLimits, type ActiveAlert, type AlertSettings } from '../lib/obd/alerts';
 import { logPoint, recordingFromLog, type RawLog } from '../lib/obd/record';
 import { bumpOdometer, db, today } from '../db';
@@ -38,7 +39,7 @@ interface ObdApi {
   alerts: ActiveAlert[];
   /** Whether this drive is getting GPS positions. */
   gps: 'off' | 'on' | 'denied';
-  readCodes: () => Promise<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null }>;
+  readCodes: () => Promise<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null; misfires: CylinderMisfire[] }>;
   clearCodes: () => Promise<void>;
   readVin: () => Promise<string | null>;
 }
@@ -46,7 +47,22 @@ interface ObdApi {
 const Ctx = createContext<ObdApi | null>(null);
 
 /** Main sensors first, then the rest in the catalog's order. */
-const ALL_ORDER: PidDef[] = [...(['speed', 'rpm', 'coolant', 'oilTemp', 'voltage', 'load', 'throttle', 'maf', 'map', 'intakeTemp', 'fuelLevel'] as PidKey[]).map((k) => PIDS[k]), ...EXTRA_PIDS];
+const ALL_ORDER: PidDef[] = [
+  ...(['speed', 'rpm', 'coolant', 'oilTemp'] as PidKey[]).map((k) => PIDS[k]),
+  ...MAKER_PIDS,
+  ...(['voltage', 'load', 'throttle', 'maf', 'map', 'intakeTemp', 'fuelLevel'] as PidKey[]).map((k) => PIDS[k]),
+  ...EXTRA_PIDS,
+];
+
+/** Ask one computer for a maker-specific reading, then point requests back at every computer (7DF). */
+async function readMaker(t: ObdTransport, def: MakerPidDef, header: string): Promise<number | null> {
+  try {
+    await t.send('ATSH' + header);
+    return decodeMaker(def, await t.send(def.cmd, 3000));
+  } finally {
+    await t.send('ATSH7DF').catch(() => undefined);
+  }
+}
 
 const sameAlerts = (a: ActiveAlert[], b: ActiveAlert[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.title === b[i].title);
 
@@ -65,8 +81,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const [deviceName, setDeviceName] = useState<string>();
   const transport = useRef<ObdTransport | null>(null);
   const supported = useRef<Set<string>>(new Set());
+  /** Maker-specific sensors this car answered on connect, with the computer address that answered. */
+  const maker = useRef<{ def: MakerPidDef; header: string }[]>([]);
   const polling = useRef(false);
   const busy = useRef(false); // pause polling during code reads
+  const inLoop = useRef(false); // a polling round is mid-way (it may have pointed requests at one computer)
   const tripRef = useRef<TripState | undefined>(undefined);
   const demoRef = useRef(false);
   const logRef = useRef<RawLog>(new Map());
@@ -174,7 +193,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     const sup = (d: PidDef) => supported.current.has(d.pid);
     const fast = FAST.map((k) => PIDS[k]).filter(sup);
     const slow = SLOW.map((k) => PIDS[k]).filter(sup);
-    const extra = EXTRA_PIDS.filter(sup);
+    const extra: PidDef[] = [...EXTRA_PIDS.filter(sup), ...maker.current.map((m) => m.def)];
     const latest: Live = {};
     while (polling.current && transport.current) {
       if (busy.current) {
@@ -186,10 +205,12 @@ export function ObdProvider({ children }: { children: ReactNode }) {
       if (extra.length) defs.push(extra[extraIdx++ % extra.length]);
       const values: Live = {};
       const t = tripRef.current;
+      inLoop.current = true;
       for (const d of defs) {
         let v: number | null;
         try {
-          v = decodePid(d, await transport.current.send('01' + d.pid));
+          const m = maker.current.find((x) => x.def === d);
+          v = m ? await readMaker(transport.current, m.def, m.header) : decodePid(d, await transport.current.send('01' + d.pid));
         } catch {
           v = null;
         }
@@ -203,6 +224,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
           if (t) logPoint(logRef.current, d.key, (Date.now() - t.startedAt) / 1000, Math.round(v * 1000) / 1000);
         }
       }
+      inLoop.current = false;
       const now = performance.now();
       const dt = (now - lastTick) / 1000;
       lastTick = now;
@@ -223,7 +245,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
       if (running) runningSince ??= now;
       else runningSince = undefined;
       const crossed = crossedLimits(
-        { coolant: latest.coolant, oilTemp: latest.oilTemp, voltage: latest.voltage, rpm: latest.rpm, runningSec: runningSince ? (now - runningSince) / 1000 : 0 },
+        { coolant: latest.coolant, oilTemp: latest.oilTemp, transTemp: latest.fordTft, voltage: latest.voltage, rpm: latest.rpm, runningSec: runningSince ? (now - runningSince) / 1000 : 0 },
         alertCfg.current,
       );
       const started = watcher.update(crossed, now);
@@ -275,7 +297,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
           setStatus('idle');
           setError('The adapter disconnected.');
         };
-        await initElm(t);
+        const proto = await initElm(t);
         const sup = new Set<string>();
         for (const base of SUPPORT_BASES) {
           const cmd = '01' + base.toString(16).padStart(2, '0').toUpperCase();
@@ -292,6 +314,18 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         setDeviceName(t.name);
         const v = await db.vehicles.get(vid);
         alertCfg.current = { ...DEFAULT_ALERTS, ...v?.alerts };
+        // Maker-specific sensors: only on CAN cars (protocols 6–9), only for this make, and only if they answer.
+        maker.current = [];
+        if (/[6-9]$/.test(proto) && v) {
+          for (const def of MAKER_PIDS.filter((d) => d.make.test(v.make))) {
+            for (const header of def.headers) {
+              if ((await readMaker(t, def, header).catch(() => null)) != null) {
+                maker.current.push({ def, header });
+                break;
+              }
+            }
+          }
+        }
         tripRef.current = { startedAt: Date.now(), miles: 0, gallons: 0, maxRpm: 0, startOdometer: v?.odometer ?? 0 };
         setTrip({ ...tripRef.current });
         setStatus('connected');
@@ -312,6 +346,8 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     const t = transport.current;
     if (!t) throw new Error('Not connected');
     busy.current = true;
+    // Let the polling round in progress finish, so its requests don't mix with these.
+    for (let i = 0; i < 50 && inLoop.current; i++) await new Promise((r) => setTimeout(r, 50));
     try {
       return await fn(t);
     } finally {
@@ -327,9 +363,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         const monitors = decodeMonitorStatus(await t.send('0101').catch(() => ''));
         // The snapshot the car saved when a code set. Only worth the time when there is a stored code.
         const freeze = stored.length ? await readFreezeFrame(t, supported.current).catch(() => null) : null;
+        // Misfire counts per cylinder, kept by the engine computer even when there's no code.
+        const misfires = await readMisfires(t).catch(() => []);
         if (vehicleId && !demoRef.current)
-          await db.scans.add({ vehicleId, date: today(), stored, pending, milOn: monitors?.milOn, ...(freeze && { freezeFrame: freeze }) } as never);
-        return { stored, pending, monitors, freeze };
+          await db.scans.add({ vehicleId, date: today(), stored, pending, milOn: monitors?.milOn, ...(freeze && { freezeFrame: freeze }), ...(misfires.length && { misfires }) } as never);
+        return { stored, pending, monitors, freeze, misfires };
       }),
     [withPause, vehicleId],
   );

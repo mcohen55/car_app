@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Download, Info, Search, Tras
 import { db } from '../db';
 import { fmtDuration, fmtValue, tripInsights, type TripSeries } from '../lib/carscanner';
 import { useVehicles } from '../state/vehicle';
-import { driveSummary, driveWhen } from '../lib/drives';
+import { driveSummary, driveWhen, mpgHistory, type MpgHistory } from '../lib/drives';
 import { CarScannerImportModal } from '../components/CarScannerImport';
 import { ConfirmModal, Empty } from '../components/ui';
 
@@ -20,10 +20,41 @@ const clock = (sec: number) => {
 
 // ---------- all drives for the car ----------
 
+/** Fuel economy by month, with the usual and the latest drives side by side. */
+function MpgCard({ h }: { h: MpgHistory }) {
+  const max = Math.max(...h.months.map((m) => m.mpg));
+  const lo = Math.max(0, Math.min(...h.months.map((m) => m.mpg)) * 0.8);
+  return (
+    <section className="section">
+      <div className="group-title">Fuel economy</div>
+      <div className="card">
+        <div className="row wrap" style={{ gap: 28, marginBottom: 14 }}>
+          <div className="stack" style={{ gap: 2 }}><span className="stat-label">Your usual</span><span className="stat-value">{h.usual}<small>mpg</small></span></div>
+          {h.recent != null && <div className="stack" style={{ gap: 2 }}><span className="stat-label">Last {h.recentDrives} drives</span><span className="stat-value" style={{ color: h.note ? 'var(--warn)' : undefined }}>{h.recent}<small>mpg</small></span></div>}
+        </div>
+        {h.note && <div className="banner warn" style={{ marginBottom: 14 }}><AlertTriangle size={18} color="var(--warn)" /><div className="small">{h.note}</div></div>}
+        {h.months.length > 1 && (
+          <div className="mpg-bars" role="img" aria-label={`Fuel economy by month: ${h.months.map((m) => `${m.label} ${m.mpg} mpg`).join(', ')}`}>
+            {h.months.map((m) => (
+              <div key={m.key} className="mpg-bar" title={`${m.label}: ${m.mpg} mpg over ${m.miles} miles`}>
+                <span className="small num">{m.mpg}</span>
+                <i style={{ height: `${Math.max(6, ((m.mpg - lo) / (max - lo || 1)) * 72)}%` }} />
+                <span className="small faint">{m.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="small faint" style={{ margin: '10px 0 0' }}>From drives of a mile or more, weighted by distance.</p>
+      </div>
+    </section>
+  );
+}
+
 export function DrivesPage() {
   const { active } = useVehicles();
   const [importing, setImporting] = useState(false);
   const trips = useLiveQuery(() => (active ? db.trips.where('vehicleId').equals(active.id).reverse().sortBy('startedAt') : []), [active?.id]);
+  const mpg = useMemo(() => (trips ? mpgHistory(trips) : undefined), [trips]);
   if (!active) return <Navigate to="/" replace />;
   return (
     <>
@@ -31,6 +62,7 @@ export function DrivesPage() {
         <h1>Drives</h1>
         <button className="btn primary" onClick={() => setImporting(true)}><Download size={16} />Import from Car Scanner</button>
       </div>
+      {mpg && <MpgCard h={mpg} />}
       {trips?.length ? (
         <div className="group">
           {trips.map((t) => (
