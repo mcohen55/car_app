@@ -11,31 +11,70 @@ export class DemoTransport implements ObdTransport {
   private t0 = Date.now();
   private codes = ['0133', '0442']; // P0133 + P0442 (raw hex)
 
+  /** Data bytes (hex) for a Mode 01 PID at time t, or null if this demo car doesn't have it. */
+  private data(pid: string, t: number): string | null {
+    const cycle = (Math.sin(t / 9) + 1) / 2; // 0..1 slow accel/decel
+    const speed = 20 + cycle * 85 + Math.sin(t * 1.7) * 3; // km/h
+    const rpm = 750 + speed * 22 + Math.sin(t * 2.3) * 120;
+    const coolant = Math.min(92, 40 + t * 1.5);
+    const w = (n: number) => hex(n, 2);
+    switch (pid) {
+      case '04': return hex((18 + cycle * 45) * 2.55);
+      case '05': return hex(coolant + 40);
+      case '06': return hex(128 + Math.sin(t * 3) * 4);
+      case '07': return hex(128 + 5);
+      case '08': return hex(128 + Math.cos(t * 3) * 4);
+      case '09': return hex(128 + 3);
+      case '0B': return hex(35 + cycle * 50);
+      case '0C': return w(rpm * 4);
+      case '0D': return hex(speed);
+      case '0E': return hex((14 + cycle * 10 + 64) * 2);
+      case '0F': return hex(28 + 40);
+      case '10': return w((3 + speed * 0.16) * 100);
+      case '11': return hex((12 + cycle * 30) * 2.55);
+      case '1F': return w(t);
+      case '23': return w(1100 + cycle * 600);
+      case '2F': return hex(0.62 * 255);
+      case '31': return w(1240);
+      case '33': return hex(100);
+      case '3C': return w((420 + cycle * 180 + 40) * 10);
+      case '42': return w(14.2 * 1000);
+      case '44': return w(32768);
+      case '46': return hex(22 + 40);
+      case '49': return hex((14 + cycle * 30) * 2.55);
+      case '5C': return hex(coolant + 2 + 40);
+      default: return null;
+    }
+  }
+
+  private static readonly PIDS = ['04', '05', '06', '07', '08', '09', '0B', '0C', '0D', '0E', '0F', '10', '11', '1F', '23', '2F', '31', '33', '3C', '42', '44', '46', '49', '5C'];
+
+  /** Supported-PID bitmap for base 00/20/40/60, with the "next range supported" bit set where needed. */
+  private bitmap(base: number): string {
+    let bits = 0;
+    for (const p of DemoTransport.PIDS) {
+      const n = parseInt(p, 16) - base;
+      if (n >= 1 && n <= 32) bits |= 1 << (32 - n);
+    }
+    if (base < 0x60) bits |= 1; // more ranges follow
+    return (bits >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  }
+
   async send(cmd: string): Promise<string> {
     await new Promise((r) => setTimeout(r, 25));
     const c = cmd.toUpperCase();
     if (c.startsWith('AT')) return c === 'ATDPN' ? 'A6\r\r>' : 'OK\r\r>';
     const t = (Date.now() - this.t0) / 1000;
-    const cycle = (Math.sin(t / 9) + 1) / 2; // 0..1 slow accel/decel
-    const speed = 20 + cycle * 85 + Math.sin(t * 1.7) * 3; // km/h
-    const rpm = 750 + speed * 22 + Math.sin(t * 2.3) * 120;
-    const coolant = Math.min(92, 40 + t * 1.5);
     const r = (body: string) => `${body}\r\r>`;
+    if (/^01(00|20|40|60)$/.test(c)) return r(c.replace(/^01/, '41') + this.bitmap(parseInt(c.slice(2), 16)));
+    // Freeze frame: as if P0133 set while cruising at about 45 mph.
+    if (c === '020200') return r('420200' + (this.codes[0] ?? '0000'));
+    const ff = c.match(/^02([0-9A-F]{2})00$/);
+    if (ff) {
+      const d = this.codes.length ? this.data(ff[1], 14) : null;
+      return r(d ? `42${ff[1]}00${d}` : 'NO DATA');
+    }
     switch (c) {
-      case '0100': return r('4100FFFFFFFF');
-      case '0120': return r('4120FFFFFFFF');
-      case '0140': return r('4140FFFFFFFE');
-      case '010C': return r('410C' + hex(rpm * 4, 2));
-      case '010D': return r('410D' + hex(speed));
-      case '0105': return r('4105' + hex(coolant + 40));
-      case '010F': return r('410F' + hex(28 + 40));
-      case '0111': return r('4111' + hex((12 + cycle * 30) * 2.55));
-      case '0104': return r('4104' + hex((18 + cycle * 45) * 2.55));
-      case '0110': return r('4110' + hex((3 + speed * 0.16) * 100, 2));
-      case '012F': return r('412F' + hex(0.62 * 255));
-      case '0142': return r('4142' + hex(14.2 * 1000, 2));
-      case '015C': return r('415C' + hex(coolant + 2 + 40));
-      case '010B': return r('410B' + hex(35 + cycle * 50));
       case '0101':
         return r('4101' + hex((this.codes.length ? 0x80 : 0) | this.codes.length) + '076500');
       case '03':
@@ -47,9 +86,10 @@ export class DemoTransport implements ObdTransport {
         return r('44');
       case '0902':
         return r('014\r0:490201314654\r1:4D553841484A4C\r2:41313233343536');
-      default:
-        return r('NO DATA');
     }
+    const m = c.match(/^01([0-9A-F]{2})$/);
+    const d = m && this.data(m[1], t);
+    return r(m && d ? `41${m[1]}${d}` : 'NO DATA');
   }
 
   async disconnect() {}

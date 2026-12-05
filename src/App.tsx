@@ -1,6 +1,6 @@
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { Car, ChevronLeft, Gauge as GaugeIcon, LogOut, RefreshCw, Wrench } from 'lucide-react';
+import { AlertTriangle, Car, ChevronLeft, Gauge as GaugeIcon, LogOut, RefreshCw, Wrench } from 'lucide-react';
 import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
 import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
@@ -59,6 +59,22 @@ function DriveStatus() {
       <i className={`status-dot ${cls}`} />
       {text}
     </span>
+  );
+}
+
+/** Red warnings while driving (hot engine, charging trouble), on whatever page is open. */
+function DriveAlerts() {
+  const { alerts } = useObd();
+  if (!alerts.length) return null;
+  return (
+    <div className="drive-alerts" role="alert" aria-live="assertive">
+      {alerts.map((a) => (
+        <div key={a.id} className="banner bad drive-alert">
+          <AlertTriangle size={20} color="var(--bad)" />
+          <div><b>{a.title}</b><div className="small">{a.detail}</div></div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -180,6 +196,7 @@ function Shell() {
           </div>
         </header>
         <main className="content">
+          <DriveAlerts />
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/car" element={<GaragePage />} />
