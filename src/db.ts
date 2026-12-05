@@ -31,6 +31,8 @@ export interface Vehicle extends Synced {
   manualId?: number;
   /** Set only while the car's manual hasn't reached this device yet (see lib/sync.ts). */
   manualUid?: string;
+  /** Warning limits while driving (see lib/obd/alerts.ts). Missing = the defaults. */
+  alerts?: Partial<import('./lib/obd/alerts').AlertSettings>;
   createdAt: string;
 }
 
@@ -111,6 +113,8 @@ export interface DtcScan extends Synced {
   details?: import('./lib/carscanner').ScanCode[];
   /** Computers in the car that answered, including ones with no codes. */
   modules?: string[];
+  /** What the car's sensors read when the code set (read live, not from Car Scanner). */
+  freezeFrame?: import('./lib/obd/freeze').FreezeFrame;
 }
 
 export interface Manual extends Synced {

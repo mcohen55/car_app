@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bluetooth, Fingerprint, Laptop, PlayCircle, Power, Smartphone } from 'lucide-react';
+import { AlertTriangle, Bell, Bluetooth, Fingerprint, Laptop, MapPin, PlayCircle, Power, Search, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { bluetoothSupported } from '../lib/obd/elm327';
 import { cToF, kmhToMph } from '../lib/obd/pids';
 import { db } from '../db';
-import { Empty, Gauge, fmtMiles } from '../components/ui';
+import { Empty, Gauge, Modal, fmtMiles } from '../components/ui';
+import { DEFAULT_ALERTS, usReading, type AlertSettings } from '../lib/obd/alerts';
+import { fmtValue } from '../lib/carscanner';
+import type { Vehicle } from '../db';
 
 const isIos = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -29,10 +32,87 @@ function Duration({ since }: { since: number }) {
   return <>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</>;
 }
 
+/** Every sensor the car has answered so far, updating live. */
+function AllSensors() {
+  const { sensors, live } = useObd();
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  if (!sensors.length) return null;
+  const f = q.trim().toLowerCase();
+  const rows = sensors.filter((d) => !f || d.label.toLowerCase().includes(f));
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>All sensors <span className="small faint" style={{ fontWeight: 400 }}>{sensors.length} on this car</span></h2>
+        <button className="btn ghost sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Show all'}</button>
+      </div>
+      {open && (
+        <>
+          <p className="small dim" style={{ marginTop: -4 }}>The main gauges update several times a second. The rest take turns, so each one refreshes every few seconds. All of them are saved with the drive.</p>
+          {sensors.length > 10 && (
+            <div style={{ position: 'relative', margin: '8px 0' }}>
+              <Search size={16} className="faint" style={{ position: 'absolute', left: 12, top: 12 }} />
+              <input className="input" style={{ paddingLeft: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a sensor" />
+            </div>
+          )}
+          <table className="sensor-table num live-sensors">
+            <tbody>
+              {rows.map((d) => {
+                const raw = live[d.key];
+                const r = raw == null ? null : usReading(d, raw);
+                return (
+                  <tr key={d.key}>
+                    <td>{d.label}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r ? fmtValue(r.value, r.unit) : '—'}{r && r.unit && r.unit !== 'count' && <span className="faint"> {r.unit}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Per-car warning limits. */
+function AlertSettingsModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
+  const [s, setS] = useState<AlertSettings>({ ...DEFAULT_ALERTS, ...vehicle.alerts });
+  const set = (k: keyof AlertSettings, v: number | boolean) => setS({ ...s, [k]: v });
+  const save = async () => {
+    await db.vehicles.update(vehicle.id, { alerts: s });
+    onClose();
+  };
+  const num = (k: 'coolantF' | 'oilF' | 'voltsLow' | 'voltsHigh', label: string, unit: string, step: number, hint: string) => (
+    <label className="field">
+      <span>{label}</span>
+      <div className="row" style={{ gap: 8 }}>
+        <input className="input num" type="number" inputMode="decimal" step={step} value={s[k]} disabled={!s.on} onChange={(e) => set(k, Number(e.target.value) || DEFAULT_ALERTS[k])} style={{ maxWidth: 120 }} />
+        <span className="small dim">{unit}</span>
+      </div>
+      <div className="small faint">{hint}</div>
+    </label>
+  );
+  return (
+    <Modal title="Warnings while driving" onClose={onClose} footer={<><button className="btn ghost" onClick={() => setS({ ...DEFAULT_ALERTS })}>Reset</button><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
+      <p className="small dim" style={{ marginTop: 0 }}>When a reading stays past its limit for 5 seconds, a red warning shows at the top of the screen{s.sound ? ' and a tone plays' : ''}. These limits are for {vehicle.nickname || `${vehicle.year} ${vehicle.model}`}.</p>
+      <label className="row" style={{ gap: 8, margin: '8px 0' }}><input type="checkbox" checked={s.on} onChange={(e) => set('on', e.target.checked)} />Warn me while driving</label>
+      <label className="row" style={{ gap: 8, margin: '8px 0 16px' }}><input type="checkbox" checked={s.sound} disabled={!s.on} onChange={(e) => set('sound', e.target.checked)} />Play a tone</label>
+      <div className="stack" style={{ gap: 14 }}>
+        {num('coolantF', 'Engine coolant above', '°F', 1, 'Normal is about 195–220°F.')}
+        {num('oilF', 'Oil temperature above', '°F', 1, 'Normal is about 200–250°F.')}
+        {num('voltsLow', 'Charging voltage below', 'V', 0.1, 'With the engine running, normal is 13.5–14.8 V.')}
+        {num('voltsHigh', 'Charging voltage above', 'V', 0.1, 'Above about 15 V the alternator may be overcharging.')}
+      </div>
+    </Modal>
+  );
+}
+
 export default function DashboardPage() {
   const { active } = useVehicles();
   const obd = useObd();
   const [vinMsg, setVinMsg] = useState<string>();
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const { live, trip, status } = obd;
   const connected = status === 'connected';
   const canBle = bluetoothSupported();
@@ -60,6 +140,7 @@ export default function DashboardPage() {
           {!connected && <p className="dim">Plug in the adapter, turn the key, then connect.</p>}
         </div>
         <div className="row wrap">
+          <button className="btn ghost" onClick={() => setAlertsOpen(true)} title="Warning limits"><Bell size={16} />Warnings</button>
           {connected ? (
             <>
               {!obd.isDemo && <button className="btn" onClick={readVin}><Fingerprint size={16} />Read VIN</button>}
@@ -119,7 +200,10 @@ export default function DashboardPage() {
       <div className="card">
         <div className="card-head">
           <h2>This drive</h2>
-          {trip && <span className="pill info"><span className="dot" />Recording</span>}
+          <div className="row wrap" style={{ gap: 6 }}>
+            {trip && !obd.isDemo && obd.gps === 'on' && <span className="pill"><MapPin size={12} />Route</span>}
+            {trip && <span className="pill info"><span className="dot" />{obd.isDemo ? 'Demo, not saved' : 'Recording'}</span>}
+          </div>
         </div>
         <div className="grid grid-4">
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Distance</span><span className="stat-value">{trip ? trip.miles.toFixed(2) : '—'}<small>mi</small></span></div>
@@ -127,8 +211,12 @@ export default function DashboardPage() {
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Time</span><span className="stat-value">{trip ? <Duration since={trip.startedAt} /> : '—'}</span></div>
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Est. odometer</span><span className="stat-value">{fmtMiles(est)}<small>mi</small></span></div>
         </div>
+        {trip && !obd.isDemo && <p className="small faint" style={{ margin: '12px 0 0' }}>Every sensor is saved with this drive when you disconnect. Find it under your car's Drives.{obd.gps === 'denied' ? ' Location is off, so the route isn’t saved.' : ''}</p>}
 
       </div>
+
+      <AllSensors />
+      {alertsOpen && <AlertSettingsModal vehicle={active} onClose={() => setAlertsOpen(false)} />}
     </>
   );
 }

@@ -10,18 +10,37 @@ import type { MonitorStatus } from '../lib/obd/pids';
 import { db } from '../db';
 import { Empty, Modal, fmtDate } from '../components/ui';
 import { CarScannerImportModal } from '../components/CarScannerImport';
-import type { ScanCode } from '../lib/carscanner';
+import { fmtValue, type ScanCode } from '../lib/carscanner';
+import { freezeText, type FreezeFrame } from '../lib/obd/freeze';
 
 const SEV_CLASS = { high: 'bad', medium: 'warn', low: 'info', unknown: '' } as const;
 const SEV_LABEL = { high: 'Serious', medium: 'Moderate', low: 'Minor', unknown: 'Unknown' } as const;
 
-function CodeCard({ code, kind, detail }: { code: string; kind?: 'stored' | 'pending'; detail?: ScanCode }) {
+/** The car's snapshot from the moment the code set. */
+function FreezeFrameView({ f }: { f: FreezeFrame }) {
+  return (
+    <div className="freeze">
+      <div className="stat-label" style={{ marginBottom: 4 }}>When the code set</div>
+      <p className="small dim" style={{ margin: '0 0 8px' }}>The engine computer saved these readings at that moment. They help tell a real fault from a one-off, such as a cold start or a hard climb.</p>
+      <dl className="freeze-grid num">
+        {f.values.map((v) => (
+          <div key={v.label}><dt>{v.label}</dt><dd>{fmtValue(v.value, v.unit)}{v.unit && v.unit !== 'count' && <small> {v.unit}</small>}</dd></div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** The freeze frame belongs to the code it names, or to the first stored code when the car doesn't say. */
+const freezeFor = (f: FreezeFrame | null | undefined, code: string, stored: string[]) => (f && (f.code ? f.code === code : stored[0] === code) ? f : undefined);
+
+function CodeCard({ code, kind, detail, freeze }: { code: string; kind?: 'stored' | 'pending'; detail?: ScanCode; freeze?: FreezeFrame }) {
   const e = explainCode(code);
   // Car Scanner knows many manufacturer codes our list doesn't; prefer its wording when ours is generic.
   const theirs = detail?.description;
   const title = theirs && !e.known ? theirs : e.title;
   const q = e.searchTerms.length ? e.searchTerms[0] : !e.known && theirs ? theirs : e.code;
-  const desc = !e.known && theirs ? `&desc=${encodeURIComponent(theirs)}` : '';
+  const desc = (!e.known && theirs ? `&desc=${encodeURIComponent(theirs)}` : '') + (freeze ? `&ctx=${encodeURIComponent(freezeText(freeze))}` : '');
   const nav = useNavigate();
   return (
     <div className="card stack" style={{ gap: 12 }}>
@@ -40,6 +59,7 @@ function CodeCard({ code, kind, detail }: { code: string; kind?: 'stored' | 'pen
         {detail?.status && <p className="small dim" style={{ marginTop: 4 }}>Status: {detail.status}</p>}
       </div>
       <p className="small">{SEVERITY_TEXT[e.severity]}</p>
+      {freeze && <FreezeFrameView f={freeze} />}
       {(e.causes.length > 0 || e.symptoms.length > 0) && (
         <div className="grid grid-2">
           {e.causes.length > 0 && (
@@ -85,7 +105,7 @@ export default function DiagnosticsPage() {
   const { active } = useVehicles();
   const obd = useObd();
   const [lookup, setLookup] = useState('');
-  const [result, setResult] = useState<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null }>();
+  const [result, setResult] = useState<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null }>();
   const [scanning, setScanning] = useState(false);
   const [err, setErr] = useState<string>();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -143,7 +163,7 @@ export default function DiagnosticsPage() {
           <div className="card"><Empty icon={<CheckCircle2 size={24} color="var(--ok)" />} title="No trouble codes"><p className="small dim">The engine computer has no stored or pending codes.</p></Empty></div>
         ) : (
           <div className="stack" style={{ gap: 16 }}>
-            {result.stored.map((c) => <CodeCard key={c} code={c} kind="stored" />)}
+            {result.stored.map((c) => <CodeCard key={c} code={c} kind="stored" freeze={freezeFor(result.freeze, c, result.stored)} />)}
             {result.pending.filter((c) => !result.stored.includes(c)).map((c) => <CodeCard key={c} code={c} kind="pending" />)}
           </div>
         )
@@ -213,7 +233,7 @@ function SavedScan({ scan, onClose }: { scan: import('../db').DtcScan; onClose: 
         <div className="card"><Empty icon={<CheckCircle2 size={24} color="var(--ok)" />} title="No trouble codes"><p className="small dim">Nothing was stored or pending in this scan.</p></Empty></div>
       ) : (
         <>
-          {scan.stored.map((c) => <CodeCard key={c} code={c} kind="stored" detail={detailFor(c)} />)}
+          {scan.stored.map((c) => <CodeCard key={c} code={c} kind="stored" detail={detailFor(c)} freeze={freezeFor(scan.freezeFrame, c, scan.stored)} />)}
           {scan.pending.map((c) => <CodeCard key={c} code={c} kind="pending" detail={detailFor(c)} />)}
         </>
       )}

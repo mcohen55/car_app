@@ -7,6 +7,12 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 1.5.0 (December 5, 2026)
+
+- **Every drive keeps every sensor**: drives recorded live in WrenchBuddy now save all the sensors your car reports, not just the totals. Open one from your car's Drives to see graphs you can touch, plain-English notes, and your route (if you allow location).
+- **All sensors on the Drive screen**: WrenchBuddy now asks your car which of about 60 standard sensors it has (fuel trims, oxygen sensors, timing, catalyst temperature, fuel rail pressure and more) and shows them all under "All sensors".
+- **Freeze frame on trouble codes**: when you scan and a code is stored, you see what the car was doing the moment it set (speed, temperature, load, fuel trims). The "Fix it myself" guide uses those readings too.
+- **Warnings while driving**: a red banner and a tone when coolant, oil temperature or charging voltage goes past a limit. Change the limits for each car with the Warnings button on the Drive screen.
 ## 1.4.0 (December 5, 2026)
 
 - **Import drives from Car Scanner**: share a recording from the Car Scanner app as CSV and bring it in from your car's page. Every sensor it logged is kept, shown as graphs you can touch to read, with a summary (miles, MPG, idling, hottest coolant) and plain-English notes on anything worth a look, like a lean-running engine or low charging voltage.

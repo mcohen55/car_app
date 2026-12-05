@@ -173,7 +173,7 @@ function guessUnit(label: string): string {
 
 // ---------- reading a CSV into raw sensor tracks ----------
 
-interface Track {
+export interface Track {
   label: string;
   unit: string;
   t: number[];
@@ -289,9 +289,9 @@ export function rank(s: { label: string; unit: string }): number {
   return 50;
 }
 
-const round = (x: number) => (Math.abs(x) >= 100 ? Math.round(x * 10) / 10 : Math.round(x * 1000) / 1000);
+const roundValue = (x: number) => (Math.abs(x) >= 100 ? Math.round(x * 10) / 10 : Math.round(x * 1000) / 1000);
 
-function buildTrip(tracks: Track[], clockStart: number | undefined, layout: ParsedTrip['layout']): ParsedTrip {
+export function buildTrip(tracks: Track[], clockStart: number | undefined, layout: ParsedTrip['layout']): ParsedTrip {
   // Convert units, drop empty/duplicate-name tracks.
   const conv = tracks.map((t) => {
     const c = toUsUnits(t.unit);
@@ -309,10 +309,12 @@ function buildTrip(tracks: Track[], clockStart: number | undefined, layout: Pars
   const duration = Math.max(1, t1 - t0);
   const points = Math.max(2, Math.min(MAX_POINTS, Math.ceil(duration) + 1));
   const step = duration / (points - 1);
-  const grid = Array.from({ length: points }, (_, i) => round(i * step));
+  const grid = Array.from({ length: points }, (_, i) => roundValue(i * step));
 
   const used = new Set<string>();
   const series: TripSeries[] = conv.map((t) => {
+    // GPS positions need 6 decimals (about 10 cm); 3 would snap the route to a 100 m grid.
+    const round = /^(latitude|longitude)$/i.test(t.label) ? (x: number) => Math.round(x * 1e6) / 1e6 : roundValue;
     const sums = new Array<number>(points).fill(0);
     const counts = new Array<number>(points).fill(0);
     let total = 0;

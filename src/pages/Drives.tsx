@@ -165,6 +165,48 @@ function Chart({ s, grid, color, cursor, setCursor, showAxis }: { s: TripSeries;
   );
 }
 
+/** The drive's path from GPS, drawn on its own (no map tiles), with the graph cursor shown as a dot. */
+function Route({ lat, lon, cursor }: { lat: TripSeries; lon: TripSeries; cursor?: number }) {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  const pts = useMemo(() => {
+    const out: { i: number; la: number; lo: number }[] = [];
+    for (let i = 0; i < lat.v.length; i++) {
+      const la = lat.v[i];
+      const lo = lon.v[i];
+      if (la != null && lo != null) out.push({ i, la, lo });
+    }
+    return out;
+  }, [lat, lon]);
+  if (pts.length < 2) return null;
+  const k = Math.cos(((lat.min + lat.max) / 2) * (Math.PI / 180)); // shrink longitude away from the equator
+  const spanX = Math.max((lon.max - lon.min) * k, 1e-5);
+  const spanY = Math.max(lat.max - lat.min, 1e-5);
+  const H = Math.max(140, Math.min(280, w ? (w * spanY) / spanX : 200));
+  const pad = 12;
+  const scale = Math.min((w - pad * 2) / spanX, (H - pad * 2) / spanY);
+  const ox = (w - spanX * scale) / 2;
+  const oy = (H - spanY * scale) / 2;
+  const px = (lo: number) => ox + (lo - lon.min) * k * scale;
+  const py = (la: number) => H - oy - (la - lat.min) * scale;
+  const d = pts.map((p, j) => `${j ? 'L' : 'M'}${px(p.lo).toFixed(1)},${py(p.la).toFixed(1)}`).join('');
+  const near = cursor == null ? undefined : pts.reduce((b, p) => (Math.abs(p.i - cursor) < Math.abs(b.i - cursor) ? p : b), pts[0]);
+  const a = pts[0];
+  const z = pts[pts.length - 1];
+  return (
+    <div ref={ref} className="card route">
+      {w > 0 && (
+        <svg width={w} height={H} role="img" aria-label="Route of this drive">
+          <path d={d} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx={px(a.lo)} cy={py(a.la)} r={5} fill="var(--ok)" stroke="var(--bg-elev)" strokeWidth={2} />
+          <circle cx={px(z.lo)} cy={py(z.la)} r={5} fill="var(--bad)" stroke="var(--bg-elev)" strokeWidth={2} />
+          {near && <circle cx={px(near.lo)} cy={py(near.la)} r={6} fill="var(--text)" stroke="var(--bg-elev)" strokeWidth={2} />}
+        </svg>
+      )}
+      <div className="row small faint" style={{ gap: 14 }}><span><i className="route-key" style={{ background: 'var(--ok)' }} />Start</span><span><i className="route-key" style={{ background: 'var(--bad)' }} />End</span>{cursor != null && <span><i className="route-key" style={{ background: 'var(--text)' }} />Graph cursor</span>}</div>
+    </div>
+  );
+}
+
 const INSIGHT_ICON = { ok: <CheckCircle2 size={18} color="var(--ok)" />, warn: <AlertTriangle size={18} color="var(--warn)" />, bad: <AlertTriangle size={18} color="var(--bad)" /> };
 
 export function DriveView() {
@@ -180,6 +222,8 @@ export function DriveView() {
   const graphable = useMemo(() => (rec?.series ?? []).filter((s) => s.n > 1 && s.max !== s.min && !/^(latitude|longitude)$/i.test(s.label)), [rec]);
   const shown = picked ?? graphable.slice(0, 4).map((s) => s.key);
   const notes = useMemo(() => tripInsights(rec, trip?.durationSec), [rec, trip?.durationSec]);
+  const lat = rec?.series.find((s) => /^latitude$/i.test(s.label));
+  const lon = rec?.series.find((s) => /^longitude$/i.test(s.label));
 
   if (trip === undefined) return null;
   if (trip === null || !trip) return <Navigate to="/car/drives" replace />;
@@ -196,7 +240,7 @@ export function DriveView() {
     ...(trip.maxCoolantF ? [['Hottest coolant', `${trip.maxCoolantF}°F`] as [string, string]] : []),
   ];
   const q = filter.trim().toLowerCase();
-  const table = (rec?.series ?? []).filter((s) => !q || s.label.toLowerCase().includes(q));
+  const table = (rec?.series ?? []).filter((s) => !/^(latitude|longitude)$/i.test(s.label) && (!q || s.label.toLowerCase().includes(q)));
   const charts = shown.map((k) => graphable.find((s) => s.key === k)).filter((s): s is TripSeries => !!s);
 
   return (
@@ -204,7 +248,7 @@ export function DriveView() {
       <div className="page-head">
         <div>
           <h1>Drive</h1>
-          <p className="dim">{driveWhen(trip, true)}{trip.source === 'carscanner' ? ' · from Car Scanner' : ''}</p>
+          <p className="dim">{driveWhen(trip, true)}{trip.source === 'carscanner' ? ' · from Car Scanner' : rec ? ' · recorded in WrenchBuddy' : ''}</p>
         </div>
         <button className="btn ghost danger sm" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />Delete</button>
       </div>
@@ -234,14 +278,15 @@ export function DriveView() {
                 <button key={s.key} className={`chip ${shown.includes(s.key) ? 'on' : ''}`} aria-pressed={shown.includes(s.key)} onClick={() => toggle(s.key)}>{s.label}</button>
               ))}
             </div>
+            {lat && lon && <Route lat={lat} lon={lon} cursor={cursor} />}
             <div className="card charts">
               {charts.length ? charts.map((s, i) => <Chart key={s.key} s={s} grid={rec.grid} color={COLORS[graphable.indexOf(s) % COLORS.length]} cursor={cursor} setCursor={setCursor} showAxis={i === charts.length - 1} />) : <p className="small dim">Pick a sensor above to graph it.</p>}
             </div>
           </section>
 
           <section className="section">
-            <div className="group-title">All sensors<span className="small faint" style={{ fontWeight: 400 }}>{rec.series.length} recorded</span></div>
-            {rec.series.length > 8 && (
+            <div className="group-title">All sensors<span className="small faint" style={{ fontWeight: 400 }}>{table.length} recorded</span></div>
+            {table.length > 8 && (
               <div style={{ position: 'relative' }}>
                 <Search size={16} className="faint" style={{ position: 'absolute', left: 12, top: 12 }} />
                 <input className="input" style={{ paddingLeft: 36 }} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a sensor" />
@@ -265,7 +310,7 @@ export function DriveView() {
           </section>
         </>
       ) : (
-        <div className="banner"><Info size={18} /><div className="small">This drive was recorded live in WrenchBuddy, which keeps the totals only. Drives imported from Car Scanner keep every sensor with graphs.</div></div>
+        <div className="banner"><Info size={18} /><div className="small">This drive was recorded before version 1.5.0, which kept the totals only. Drives recorded now, and drives imported from Car Scanner, keep every sensor with graphs.</div></div>
       )}
 
       {confirmDelete && (
