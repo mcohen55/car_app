@@ -1,12 +1,17 @@
+import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Elm327Ble, friendlyBleError, initElm, parseSupported, type ObdTransport } from '../lib/obd/elm327';
 import { DemoTransport } from '../lib/obd/simulator';
-import { PIDS, decodePid, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidKey } from '../lib/obd/pids';
+import { EXTRA_PIDS, PIDS, SUPPORT_BASES, decodePid, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidDef, type PidKey } from '../lib/obd/pids';
 import { parseDtcResponse } from '../lib/obd/dtc';
+import { readFreezeFrame, type FreezeFrame } from '../lib/obd/freeze';
+import { AlertWatcher, DEFAULT_ALERTS, beep, crossedLimits, type ActiveAlert, type AlertSettings } from '../lib/obd/alerts';
+import { logPoint, recordingFromLog, type RawLog } from '../lib/obd/record';
 import { bumpOdometer, db, today } from '../db';
 
 export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'error';
-export type Live = Partial<Record<PidKey, number | null>>;
+/** Latest reading per sensor key (see PID_BY_KEY), in the car's own units. */
+export type Live = Partial<Record<PidKey, number | null>> & Record<string, number | null | undefined>;
 
 export interface TripState {
   startedAt: number;
@@ -27,16 +32,27 @@ interface ObdApi {
   trip?: TripState;
   connect: (kind: 'ble' | 'demo', vehicleId: number) => Promise<void>;
   disconnect: () => Promise<void>;
-  readCodes: () => Promise<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null }>;
+  /** Sensors this car answers, in the order to list them. */
+  sensors: PidDef[];
+  /** Warnings showing right now (see lib/obd/alerts.ts). */
+  alerts: ActiveAlert[];
+  /** Whether this drive is getting GPS positions. */
+  gps: 'off' | 'on' | 'denied';
+  readCodes: () => Promise<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null }>;
   clearCodes: () => Promise<void>;
   readVin: () => Promise<string | null>;
 }
 
 const Ctx = createContext<ObdApi | null>(null);
 
-// Fast PIDs every loop, slow ones rotate one per loop.
+/** Main sensors first, then the rest in the catalog's order. */
+const ALL_ORDER: PidDef[] = [...(['speed', 'rpm', 'coolant', 'oilTemp', 'voltage', 'load', 'throttle', 'maf', 'map', 'intakeTemp', 'fuelLevel'] as PidKey[]).map((k) => PIDS[k]), ...EXTRA_PIDS];
+
+const sameAlerts = (a: ActiveAlert[], b: ActiveAlert[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.title === b[i].title);
+
+// Fast sensors every loop; the main slow ones rotate one per loop, and every other supported sensor rotates one per loop.
 const FAST: PidKey[] = ['rpm', 'speed', 'maf'];
-const SLOW: PidKey[] = ['coolant', 'throttle', 'load', 'fuelLevel', 'voltage', 'intakeTemp', 'oilTemp'];
+const SLOW: PidKey[] = ['coolant', 'throttle', 'load', 'fuelLevel', 'voltage', 'intakeTemp', 'oilTemp', 'map'];
 const GRAMS_PER_GALLON_GAS = 2798;
 
 export function ObdProvider({ children }: { children: ReactNode }) {
@@ -53,6 +69,13 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const busy = useRef(false); // pause polling during code reads
   const tripRef = useRef<TripState | undefined>(undefined);
   const demoRef = useRef(false);
+  const logRef = useRef<RawLog>(new Map());
+  const seen = useRef<Set<string>>(new Set());
+  const [sensors, setSensors] = useState<PidDef[]>([]);
+  const [alerts, setAlerts] = useState<ActiveAlert[]>([]);
+  const [gps, setGps] = useState<'off' | 'on' | 'denied'>('off');
+  const alertCfg = useRef<AlertSettings>(DEFAULT_ALERTS);
+  const audio = useRef<AudioContext | undefined>(undefined);
 
   // Keep the screen on while connected, so a phone on the dash keeps reading the car.
   useEffect(() => {
@@ -78,12 +101,51 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     };
   }, [status]);
 
+  // Pick up changes to this car's warning limits, even mid-drive.
+  useEffect(() => {
+    if (!vehicleId) return;
+    const sub = liveQuery(() => db.vehicles.get(vehicleId)).subscribe((v) => {
+      alertCfg.current = { ...DEFAULT_ALERTS, ...v?.alerts };
+    });
+    return () => sub.unsubscribe();
+  }, [vehicleId]);
+
+  // Follow the car's position during a real drive, so the drive can be shown as a route.
+  useEffect(() => {
+    if (status !== 'connected' || isDemo || !('geolocation' in navigator)) return;
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        const t = tripRef.current;
+        if (!t || p.coords.accuracy > 100) return;
+        const at = (p.timestamp - t.startedAt) / 1000;
+        logPoint(logRef.current, 'lat', at, Math.round(p.coords.latitude * 1e6) / 1e6);
+        logPoint(logRef.current, 'lon', at, Math.round(p.coords.longitude * 1e6) / 1e6);
+        setGps('on');
+      },
+      (e) => setGps(e.code === e.PERMISSION_DENIED ? 'denied' : 'off'),
+      { enableHighAccuracy: true, maximumAge: 2000 },
+    );
+    return () => {
+      navigator.geolocation.clearWatch(id);
+      setGps('off');
+    };
+  }, [status, isDemo]);
+
   const saveTrip = useCallback(async (vid: number) => {
     const t = tripRef.current;
+    const log = logRef.current;
     tripRef.current = undefined;
+    logRef.current = new Map();
     setTrip(undefined);
     // Demo drives are not real, so never save them or touch the odometer.
     if (!t || t.miles < 0.1 || demoRef.current) return;
+    let built: ReturnType<typeof recordingFromLog>;
+    try {
+      built = recordingFromLog(log);
+    } catch {
+      built = undefined; // a bad recording must never lose the drive itself
+    }
+    const durationSec = Math.round((Date.now() - t.startedAt) / 1000);
     await db.trips.add({
       vehicleId: vid,
       startedAt: new Date(t.startedAt).toISOString(),
@@ -91,39 +153,83 @@ export function ObdProvider({ children }: { children: ReactNode }) {
       miles: Math.round(t.miles * 10) / 10,
       avgMpg: t.gallons > 0 ? Math.round((t.miles / t.gallons) * 10) / 10 : undefined,
       maxRpm: Math.round(t.maxRpm),
+      durationSec,
+      ...(built && {
+        avgMph: built.avgMph,
+        maxMph: built.maxMph,
+        idleSec: built.idleSec,
+        maxCoolantF: built.maxCoolantF,
+        recording: built.recording,
+      }),
     } as never);
     await bumpOdometer(vid, t.startOdometer + t.miles);
   }, []);
 
   const poll = useCallback(async () => {
     let slowIdx = 0;
+    let extraIdx = 0;
     let lastTick = performance.now();
+    let runningSince: number | undefined;
+    const watcher = new AlertWatcher();
+    const sup = (d: PidDef) => supported.current.has(d.pid);
+    const fast = FAST.map((k) => PIDS[k]).filter(sup);
+    const slow = SLOW.map((k) => PIDS[k]).filter(sup);
+    const extra = EXTRA_PIDS.filter(sup);
+    const latest: Live = {};
     while (polling.current && transport.current) {
       if (busy.current) {
         await new Promise((r) => setTimeout(r, 100));
         continue;
       }
-      const keys = [...FAST, SLOW[slowIdx++ % SLOW.length]].filter((k) => supported.current.has(PIDS[k].pid));
+      const defs = [...fast];
+      if (slow.length) defs.push(slow[slowIdx++ % slow.length]);
+      if (extra.length) defs.push(extra[extraIdx++ % extra.length]);
       const values: Live = {};
-      for (const k of keys) {
+      const t = tripRef.current;
+      for (const d of defs) {
+        let v: number | null;
         try {
-          values[k] = decodePid(PIDS[k], await transport.current.send('01' + PIDS[k].pid));
+          v = decodePid(d, await transport.current.send('01' + d.pid));
         } catch {
-          values[k] = null;
+          v = null;
+        }
+        if (!transport.current) break;
+        values[d.key] = v;
+        if (v != null && Number.isFinite(v)) {
+          if (!seen.current.has(d.key)) {
+            seen.current.add(d.key);
+            setSensors(ALL_ORDER.filter((x) => seen.current.has(x.key)));
+          }
+          if (t) logPoint(logRef.current, d.key, (Date.now() - t.startedAt) / 1000, Math.round(v * 1000) / 1000);
         }
       }
       const now = performance.now();
       const dt = (now - lastTick) / 1000;
       lastTick = now;
+      Object.assign(latest, values);
       setLive((prev) => ({ ...prev, ...values }));
-      const t = tripRef.current;
       if (t && dt < 10) {
         if (values.speed != null) t.miles += (kmhToMph(values.speed) * dt) / 3600;
         if (values.maf != null) t.gallons += (values.maf * dt) / (14.7 * GRAMS_PER_GALLON_GAS);
         if (values.rpm != null) t.maxRpm = Math.max(t.maxRpm, values.rpm);
+        if (values.speed != null && values.maf != null) {
+          const m = instantMpg(values.speed, values.maf);
+          if (m != null) logPoint(logRef.current, 'mpg', (Date.now() - t.startedAt) / 1000, Math.round(Math.min(m, 99) * 10) / 10);
+        }
         setTrip({ ...t });
       }
-      if (!keys.length) await new Promise((r) => setTimeout(r, 500));
+      // Warnings
+      const running = (latest.rpm ?? 0) > 500;
+      if (running) runningSince ??= now;
+      else runningSince = undefined;
+      const crossed = crossedLimits(
+        { coolant: latest.coolant, oilTemp: latest.oilTemp, voltage: latest.voltage, rpm: latest.rpm, runningSec: runningSince ? (now - runningSince) / 1000 : 0 },
+        alertCfg.current,
+      );
+      const started = watcher.update(crossed, now);
+      if (started.length && alertCfg.current.sound) beep(audio.current);
+      setAlerts((prev) => (sameAlerts(prev, watcher.active) ? prev : [...watcher.active]));
+      if (!defs.length) await new Promise((r) => setTimeout(r, 500));
     }
   }, []);
 
@@ -136,12 +242,21 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     await t?.disconnect().catch(() => undefined);
     setStatus('idle');
     setLive({});
+    setAlerts([]);
   }, [saveTrip, vehicleId]);
 
   const connect = useCallback(
     async (kind: 'ble' | 'demo', vid: number) => {
       setError(undefined);
       setStatus('connecting');
+      // Sound must be unlocked from the tap that started connecting (iPhone rule).
+      try {
+        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AC && !audio.current) audio.current = new AC();
+        void audio.current?.resume();
+      } catch {
+        /* no sound */
+      }
       setVehicleId(vid);
       setIsDemo(kind === 'demo');
       demoRef.current = kind === 'demo';
@@ -162,16 +277,21 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         };
         await initElm(t);
         const sup = new Set<string>();
-        for (const base of [0x00, 0x20, 0x40]) {
+        for (const base of SUPPORT_BASES) {
           const cmd = '01' + base.toString(16).padStart(2, '0').toUpperCase();
           const r = await t.send(cmd).catch(() => '');
           parseSupported(r, base).forEach((p) => sup.add(p));
         }
         // If the car did not report a bitmap, try everything.
         supported.current = sup.size ? sup : new Set(Object.values(PIDS).map((p) => p.pid));
+        seen.current = new Set();
+        setSensors([]);
+        setAlerts([]);
+        logRef.current = new Map();
         transport.current = t;
         setDeviceName(t.name);
         const v = await db.vehicles.get(vid);
+        alertCfg.current = { ...DEFAULT_ALERTS, ...v?.alerts };
         tripRef.current = { startedAt: Date.now(), miles: 0, gallons: 0, maxRpm: 0, startOdometer: v?.odometer ?? 0 };
         setTrip({ ...tripRef.current });
         setStatus('connected');
@@ -205,9 +325,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         const stored = parseDtcResponse(await t.send('03', 8000), '43');
         const pending = parseDtcResponse(await t.send('07', 8000).catch(() => ''), '47');
         const monitors = decodeMonitorStatus(await t.send('0101').catch(() => ''));
+        // The snapshot the car saved when a code set. Only worth the time when there is a stored code.
+        const freeze = stored.length ? await readFreezeFrame(t, supported.current).catch(() => null) : null;
         if (vehicleId && !demoRef.current)
-          await db.scans.add({ vehicleId, date: today(), stored, pending, milOn: monitors?.milOn } as never);
-        return { stored, pending, monitors };
+          await db.scans.add({ vehicleId, date: today(), stored, pending, milOn: monitors?.milOn, ...(freeze && { freezeFrame: freeze }) } as never);
+        return { stored, pending, monitors, freeze };
       }),
     [withPause, vehicleId],
   );
@@ -239,6 +361,9 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         live,
         instantMpg: mpg,
         trip,
+        sensors,
+        alerts,
+        gps,
         connect,
         disconnect,
         readCodes,

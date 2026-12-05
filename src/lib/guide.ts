@@ -79,7 +79,9 @@ export function topicFromParams(p: URLSearchParams, vehicle?: Vehicle): GuideTop
     const e = explainCode(code);
     // A description from another scanner (e.g. Car Scanner) beats a bare code for codes not in our list.
     const desc = p.get('desc')?.trim().slice(0, 160);
-    return { kind: 'code', code, text: e.known ? e.title : desc ? `${code}: ${desc}` : `${code} (${e.system})` };
+    // Extra context from a scan, such as the freeze frame readings.
+    const ctx = p.get('ctx')?.trim().slice(0, 1500);
+    return { kind: 'code', code, text: e.known ? e.title : desc ? `${code}: ${desc}` : `${code} (${e.system})`, ...(ctx && { details: ctx }) };
   }
   const itemId = p.get('item');
   if (itemId) {
