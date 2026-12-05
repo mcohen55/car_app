@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Elm327Ble, initElm, parseSupported, type ObdTransport } from '../lib/obd/elm327';
+import { Elm327Ble, friendlyBleError, initElm, parseSupported, type ObdTransport } from '../lib/obd/elm327';
 import { DemoTransport } from '../lib/obd/simulator';
 import { PIDS, decodePid, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidKey } from '../lib/obd/pids';
 import { parseDtcResponse } from '../lib/obd/dtc';
@@ -178,9 +178,9 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         polling.current = true;
         void poll();
       } catch (e) {
-        const msg = (e as Error).message || String(e);
-        setStatus(/cancel/i.test(msg) ? 'idle' : 'error');
-        if (!/cancel/i.test(msg)) setError(msg);
+        const msg = friendlyBleError(e);
+        setStatus(msg ? 'error' : 'idle');
+        if (msg) setError(msg);
         await transport.current?.disconnect().catch(() => undefined);
         transport.current = null;
       }
