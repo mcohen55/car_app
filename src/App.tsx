@@ -19,6 +19,7 @@ import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
 import ManualPage from './pages/Manual';
 import { GuideStart, GuideView, GuidesHome } from './pages/Guides';
+import { DriveView, DrivesPage } from './pages/Drives';
 
 /** Three tabs. Each owns the pages under it, so the right tab stays lit. */
 const NAV = [
@@ -182,6 +183,8 @@ function Shell() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/car" element={<GaragePage />} />
+            <Route path="/car/drives" element={<DrivesPage />} />
+            <Route path="/car/drives/:id" element={<DriveView />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/diagnostics" element={<DiagnosticsPage />} />
