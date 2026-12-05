@@ -4,7 +4,7 @@ There are three branches that matter and two copies of the app.
 
 | Branch | Copy of the app | Link |
 | --- | --- | --- |
-| `main` | The real app | https://explorer-crv-garage.vercel.app (also wrenchbuddy / garagewise .vercel.app) |
+| `main` | The real app | https://wrenchbuddy.vercel.app (main link; explorer-crv-garage / garagewise .vercel.app also work) |
 | `staging` | The test site | https://wrenchbuddy-test.vercel.app (Vercel sign-in required) |
 | feature branches | A preview per pull request | the link Vercel posts on the pull request |
 

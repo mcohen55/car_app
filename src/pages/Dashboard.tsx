@@ -82,9 +82,15 @@ export default function DashboardPage() {
         <div className="banner">
           {isIos() ? <Smartphone size={18} color="var(--info)" /> : <Laptop size={18} color="var(--info)" />}
           <div className="small">
-            {isIos()
-              ? 'iPhone browsers can’t talk to Bluetooth adapters. The iPhone app version will handle this; until then, use Chrome or Edge on your computer, or try the demo.'
-              : 'This browser doesn’t support Bluetooth. Open the app in Chrome or Edge on your computer.'}
+            {isIos() ? (
+              <>
+                Safari can’t talk to Bluetooth adapters. For live data on your iPhone, install the free{' '}
+                <a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noreferrer">Bluefy browser</a>, open
+                this page in it and sign in once.
+              </>
+            ) : (
+              'This browser doesn’t support Bluetooth. Open the app in Chrome or Edge on your computer.'
+            )}
           </div>
         </div>
       )}

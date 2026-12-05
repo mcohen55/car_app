@@ -7,6 +7,11 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 1.3.0 (December 5, 2026)
+
+- **Live data on your iPhone**: open WrenchBuddy in the free Bluefy browser to connect your OBD adapter from your phone. The screen stays on while you're connected, so a phone on the dash keeps reading the car.
+- **Clearer connection errors**: if the adapter won't connect, the Drive screen now says what to check instead of showing a bare code.
+
 ## 1.2.1 (December 4, 2026)
 
 - **Manual pictures send themselves**: open the app once on the computer that has your manual PDFs and every page's picture is sent to your account in the background, no button needed.
