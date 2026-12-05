@@ -10,16 +10,18 @@ export interface AlertSettings {
   coolantF: number;
   /** Oil at or above this (°F). */
   oilF: number;
+  /** Transmission fluid at or above this (°F), on cars that report it. Fluid wears out fast above about 230°F. */
+  transF: number;
   /** Battery voltage below this with the engine running. Normal charging is 13.5–14.8 V. */
   voltsLow: number;
   /** Battery voltage above this means the alternator may be overcharging. */
   voltsHigh: number;
 }
 
-export const DEFAULT_ALERTS: AlertSettings = { on: true, sound: true, coolantF: 230, oilF: 270, voltsLow: 12.6, voltsHigh: 15.2 };
+export const DEFAULT_ALERTS: AlertSettings = { on: true, sound: true, coolantF: 230, oilF: 270, transF: 230, voltsLow: 12.6, voltsHigh: 15.2 };
 
 export interface ActiveAlert {
-  id: 'coolant' | 'oil' | 'voltsLow' | 'voltsHigh';
+  id: 'coolant' | 'oil' | 'trans' | 'voltsLow' | 'voltsHigh';
   title: string;
   detail: string;
 }
@@ -28,6 +30,7 @@ export interface ActiveAlert {
 export interface AlertInput {
   coolant?: number | null;
   oilTemp?: number | null;
+  transTemp?: number | null;
   voltage?: number | null;
   rpm?: number | null;
   /** Seconds the engine has been running in this session. */
@@ -44,6 +47,8 @@ export function crossedLimits(r: AlertInput, s: AlertSettings): ActiveAlert[] {
     out.push({ id: 'coolant', title: `Engine hot: ${f(r.coolant)}°F`, detail: 'Coolant is above your limit. Ease off, turn the heater to full hot to shed heat, and pull over safely if it keeps rising. Check the coolant level only once the engine is cold.' });
   if (r.oilTemp != null && f(r.oilTemp) >= s.oilF)
     out.push({ id: 'oil', title: `Oil hot: ${f(r.oilTemp)}°F`, detail: 'Oil is above your limit. Ease off the throttle and let it cool; sustained heat breaks oil down fast.' });
+  if (r.transTemp != null && f(r.transTemp) >= s.transF)
+    out.push({ id: 'trans', title: `Transmission hot: ${f(r.transTemp)}°F`, detail: 'Transmission fluid is above your limit. Ease off, avoid towing or steep climbs, and let it cool at a steady cruise. Heat this high wears the fluid out fast.' });
   const running = (r.rpm ?? 0) > 500 && r.runningSec >= 20;
   if (running && r.voltage != null && r.voltage > 9 && r.voltage < s.voltsLow)
     out.push({ id: 'voltsLow', title: `Low charging voltage: ${r.voltage.toFixed(1)} V`, detail: 'With the engine running it should be 13.5–14.8 V. The alternator or battery may be failing. Turn off accessories you don’t need and avoid shutting the engine off far from home.' });

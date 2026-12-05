@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, Bluetooth, Fingerprint, Laptop, MapPin, PlayCircle, Power, Search, Smartphone } from 'lucide-react';
+import { AlertTriangle, Bell, SlidersHorizontal, Bluetooth, Fingerprint, Laptop, MapPin, PlayCircle, Power, Search, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { bluetoothSupported } from '../lib/obd/elm327';
-import { cToF, kmhToMph } from '../lib/obd/pids';
+import { ALL_PIDS, MAKER_PIDS, PIDS, PID_BY_KEY, cToF, kmhToMph } from '../lib/obd/pids';
 import { db } from '../db';
 import { Empty, Gauge, Modal, fmtMiles } from '../components/ui';
 import { DEFAULT_ALERTS, usReading, type AlertSettings } from '../lib/obd/alerts';
@@ -75,6 +75,43 @@ function AllSensors() {
   );
 }
 
+/** The small gauges under the dials, and the names they show. "mpg" is worked out from speed and air flow. */
+const DEFAULT_TILES = ['mpg', 'throttle', 'load', 'voltage', 'fuelLevel', 'intakeTemp', 'oilTemp', 'maf'];
+const MAX_TILES = 8;
+const TILE_NAMES: Record<string, string> = { voltage: 'Battery', intakeTemp: 'Intake air', maf: 'Air flow', throttle: 'Throttle', fordTft: 'Transmission', map: 'Manifold pressure' };
+
+/** Pick up to 8 gauges for this car, from the sensors it has. */
+function GaugePicker({ vehicle, current, onClose }: { vehicle: Vehicle; current: string[]; onClose: () => void }) {
+  const { sensors, status } = useObd();
+  const [picked, setPicked] = useState<string[]>(current);
+  // Connected: what this car actually answers. Otherwise: the common ones plus this make's extras.
+  const pool = status === 'connected' && sensors.length
+    ? sensors
+    : [...Object.values(PIDS), ...MAKER_PIDS.filter((d) => d.make.test(vehicle.make)), ...ALL_PIDS.filter((d) => current.includes(d.key) && !(d.key in PIDS) && !MAKER_PIDS.includes(d as never))];
+  const options = [{ key: 'mpg', label: 'Instant MPG' }, ...pool.filter((d) => d.key !== 'speed' && d.key !== 'rpm' && d.key !== 'coolant').map((d) => ({ key: d.key, label: TILE_NAMES[d.key] && TILE_NAMES[d.key].toLowerCase() !== d.label.toLowerCase() ? `${TILE_NAMES[d.key]} (${d.label.toLowerCase()})` : d.label }))];
+  const toggle = (k: string) => setPicked(picked.includes(k) ? picked.filter((x) => x !== k) : picked.length < MAX_TILES ? [...picked, k] : picked);
+  const save = async () => {
+    await db.vehicles.update(vehicle.id, { tiles: picked });
+    onClose();
+  };
+  return (
+    <Modal title="Choose gauges" onClose={onClose} footer={<><button className="btn ghost" onClick={() => setPicked(DEFAULT_TILES)}>Reset</button><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save} disabled={!picked.length}>Save</button></>}>
+      <p className="small dim" style={{ marginTop: 0 }}>Pick up to {MAX_TILES} for {vehicle.nickname || `${vehicle.year} ${vehicle.model}`}, in the order you want them. Speed, RPM and coolant always show as dials.{status !== 'connected' ? ' Connect to the car to choose from every sensor it has.' : ''}</p>
+      <p className="small" style={{ margin: '0 0 8px' }}><b>{picked.length} of {MAX_TILES}</b> picked</p>
+      <div className="chip-row wrap" role="group" aria-label="Gauges">
+        {options.map((o) => {
+          const i = picked.indexOf(o.key);
+          return (
+            <button key={o.key} className={`chip ${i >= 0 ? 'on' : ''}`} aria-pressed={i >= 0} disabled={i < 0 && picked.length >= MAX_TILES} onClick={() => toggle(o.key)}>
+              {i >= 0 && <span className="num" style={{ fontWeight: 600 }}>{i + 1}</span>}{o.label}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
 /** Per-car warning limits. */
 function AlertSettingsModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
   const [s, setS] = useState<AlertSettings>({ ...DEFAULT_ALERTS, ...vehicle.alerts });
@@ -83,7 +120,7 @@ function AlertSettingsModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: (
     await db.vehicles.update(vehicle.id, { alerts: s });
     onClose();
   };
-  const num = (k: 'coolantF' | 'oilF' | 'voltsLow' | 'voltsHigh', label: string, unit: string, step: number, hint: string) => (
+  const num = (k: 'coolantF' | 'oilF' | 'transF' | 'voltsLow' | 'voltsHigh', label: string, unit: string, step: number, hint: string) => (
     <label className="field">
       <span>{label}</span>
       <div className="row" style={{ gap: 8 }}>
@@ -101,6 +138,7 @@ function AlertSettingsModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: (
       <div className="stack" style={{ gap: 14 }}>
         {num('coolantF', 'Engine coolant above', '°F', 1, 'Normal is about 195–220°F.')}
         {num('oilF', 'Oil temperature above', '°F', 1, 'Normal is about 200–250°F.')}
+        {/^(ford|lincoln|mercury)/i.test(vehicle.make) && num('transF', 'Transmission fluid above', '°F', 1, 'Normal is about 160–200°F. Above about 230°F the fluid wears out fast.')}
         {num('voltsLow', 'Charging voltage below', 'V', 0.1, 'With the engine running, normal is 13.5–14.8 V.')}
         {num('voltsHigh', 'Charging voltage above', 'V', 0.1, 'Above about 15 V the alternator may be overcharging.')}
       </div>
@@ -113,6 +151,7 @@ export default function DashboardPage() {
   const obd = useObd();
   const [vinMsg, setVinMsg] = useState<string>();
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const { live, trip, status } = obd;
   const connected = status === 'connected';
   const canBle = bluetoothSupported();
@@ -120,6 +159,7 @@ export default function DashboardPage() {
   if (!active)
     return <div className="card"><Empty icon={<Bluetooth size={22} />} title="Add a vehicle first"><Link to="/" className="btn primary">Go to Garage</Link></Empty></div>;
 
+  const tiles = active.tiles?.length ? active.tiles : DEFAULT_TILES;
   const coolantF = live.coolant != null ? cToF(live.coolant) : null;
   const speedMph = live.speed != null ? kmhToMph(live.speed) : null;
   const est = trip ? trip.startOdometer + trip.miles : active.odometer;
@@ -186,15 +226,19 @@ export default function DashboardPage() {
         <Gauge label="Coolant" value={coolantF} min={100} max={260} redFrom={230} unit="°F" />
       </div>
 
+      <div className="row" style={{ justifyContent: 'space-between', margin: '4px 0 -4px' }}>
+        <span className="group-title" style={{ margin: 0 }}>Gauges</span>
+        <button className="btn ghost sm" onClick={() => setPicking(true)}><SlidersHorizontal size={15} />Choose</button>
+      </div>
       <div className="grid grid-4">
-        <Tile label="Instant MPG" value={fmt(obd.instantMpg, 1)} unit="mpg" />
-        <Tile label="Throttle" value={fmt(live.throttle)} unit="%" />
-        <Tile label="Engine load" value={fmt(live.load)} unit="%" />
-        <Tile label="Battery" value={fmt(live.voltage, 1)} unit="V" warn={live.voltage != null && (live.voltage < 12 || live.voltage > 15)} />
-        <Tile label="Fuel level" value={fmt(live.fuelLevel)} unit="%" />
-        <Tile label="Intake air" value={fmt(live.intakeTemp != null ? cToF(live.intakeTemp) : null)} unit="°F" />
-        <Tile label="Oil temp" value={fmt(live.oilTemp != null ? cToF(live.oilTemp) : null)} unit="°F" />
-        <Tile label="Air flow" value={fmt(live.maf, 1)} unit="g/s" />
+        {tiles.map((k) => {
+          if (k === 'mpg') return <Tile key={k} label="Instant MPG" value={fmt(obd.instantMpg, 1)} unit="mpg" />;
+          const d = PID_BY_KEY[k];
+          if (!d) return null;
+          const raw = live[k];
+          const r = raw == null ? null : usReading(d, raw);
+          return <Tile key={k} label={TILE_NAMES[k] ?? d.label} value={r ? fmtValue(r.value, r.unit) : '—'} unit={r?.unit === 'count' ? '' : r?.unit ?? ''} warn={k === 'voltage' && raw != null && (raw < 12 || raw > 15)} />;
+        })}
       </div>
 
       <div className="card">
@@ -216,6 +260,7 @@ export default function DashboardPage() {
       </div>
 
       <AllSensors />
+      {picking && <GaugePicker vehicle={active} current={tiles} onClose={() => setPicking(false)} />}
       {alertsOpen && <AlertSettingsModal vehicle={active} onClose={() => setAlertsOpen(false)} />}
     </>
   );

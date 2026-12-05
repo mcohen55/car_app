@@ -33,6 +33,8 @@ export interface Vehicle extends Synced {
   manualUid?: string;
   /** Warning limits while driving (see lib/obd/alerts.ts). Missing = the defaults. */
   alerts?: Partial<import('./lib/obd/alerts').AlertSettings>;
+  /** Sensor keys for the small gauges on the Drive screen, in order. Missing = the defaults. */
+  tiles?: string[];
   createdAt: string;
 }
 
@@ -115,6 +117,8 @@ export interface DtcScan extends Synced {
   modules?: string[];
   /** What the car's sensors read when the code set (read live, not from Car Scanner). */
   freezeFrame?: import('./lib/obd/freeze').FreezeFrame;
+  /** Misfire counts per cylinder (OBD Mode 06), when the car reports them. */
+  misfires?: import('./lib/obd/mode06').CylinderMisfire[];
 }
 
 export interface Manual extends Synced {

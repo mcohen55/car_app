@@ -7,6 +7,13 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 1.6.0 (December 5, 2026)
+
+- **Explorer transmission temperature**: on Fords, WrenchBuddy now reads the transmission fluid temperature, a reading that isn't part of standard OBD. It's saved with every drive and gets its own warning limit (230°F to start).
+- **Misfire check**: every trouble code scan now reads the engine computer's misfire counts for each cylinder, even when there's no code yet, and says in plain English whether one cylinder stands out and what usually causes it.
+- **Choose your gauges**: pick up to 8 small gauges for each car on the Drive screen, from any sensor your car has.
+- **Fuel economy history**: your car's Drives page shows MPG by month, your usual MPG next to your latest drives, and a heads-up when it drops.
+
 ## 1.5.0 (December 5, 2026)
 
 - **Every drive keeps every sensor**: drives recorded live in WrenchBuddy now save all the sensors your car reports, not just the totals. Open one from your car's Drives to see graphs you can touch, plain-English notes, and your route (if you allow location).
