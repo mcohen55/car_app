@@ -9,10 +9,12 @@ export interface ObdTransport {
 }
 
 // Service UUIDs used by common BLE ELM327 adapters (Veepeak, Vgate, vLinker, OBDLink CX).
+// Written out in full: some iPhone Web Bluetooth browsers (Bluefy) don't accept the short numeric form.
+const full = (short: number) => `0000${short.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
 const SERVICES: BluetoothServiceUUID[] = [
-  0xfff0,
-  0xffe0,
-  0x18f0,
+  full(0xfff0),
+  full(0xffe0),
+  full(0x18f0),
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
 ];
 
@@ -43,7 +45,14 @@ export class Elm327Ble implements ObdTransport {
     device.addEventListener('gattserverdisconnected', () => this.onDisconnect?.());
 
     const server = await device.gatt!.connect();
-    const services = await server.getPrimaryServices();
+    // Ask for all services at once; if the browser can't, ask for each known one.
+    let services: BluetoothRemoteGATTService[] = await server.getPrimaryServices().catch(() => []);
+    if (!services.length) {
+      for (const s of SERVICES) {
+        const svc = await server.getPrimaryService(s).catch(() => undefined);
+        if (svc) services.push(svc);
+      }
+    }
     let notifier: BluetoothRemoteGATTCharacteristic | undefined;
     for (const service of services) {
       const chars = await service.getCharacteristics().catch(() => []);
@@ -78,9 +87,9 @@ export class Elm327Ble implements ObdTransport {
           reject(new Error(`No response to ${cmd}`));
         }, timeoutMs);
         this.pending = { resolve, reject, timer };
-        const data = new TextEncoder().encode(cmd + '\r');
+        const data: BufferSource = new TextEncoder().encode(cmd + "\r") as Uint8Array<ArrayBuffer>;
         const w = this.writer!;
-        (w.properties.writeWithoutResponse ? w.writeValueWithoutResponse(data) : w.writeValueWithResponse(data)).catch(
+        writeChar(w, data).catch(
           (err) => {
             clearTimeout(timer);
             this.pending = undefined;
@@ -96,6 +105,14 @@ export class Elm327Ble implements ObdTransport {
   async disconnect() {
     this.device?.gatt?.disconnect();
   }
+}
+
+/** Write using whichever write call this browser has (older iPhone Web Bluetooth browsers only have writeValue). */
+function writeChar(w: BluetoothRemoteGATTCharacteristic, data: BufferSource): Promise<void> {
+  if (w.properties.writeWithoutResponse && typeof w.writeValueWithoutResponse === 'function')
+    return w.writeValueWithoutResponse(data);
+  if (typeof w.writeValueWithResponse === 'function') return w.writeValueWithResponse(data);
+  return w.writeValue(data);
 }
 
 /** Standard ELM327 setup: reset, echo/linefeeds/spaces/headers off, adaptive timing, auto protocol. */

@@ -54,6 +54,30 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const tripRef = useRef<TripState | undefined>(undefined);
   const demoRef = useRef(false);
 
+  // Keep the screen on while connected, so a phone on the dash keeps reading the car.
+  useEffect(() => {
+    if (status !== 'connected') return;
+    type Lock = { release: () => Promise<void> };
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<Lock> } };
+    if (!nav.wakeLock) return;
+    let lock: Lock | undefined;
+    let done = false;
+    const grab = () => {
+      if (done || document.visibilityState !== 'visible') return;
+      nav.wakeLock!.request('screen').then((l) => {
+        if (done) void l.release().catch(() => undefined);
+        else lock = l;
+      }, () => undefined);
+    };
+    grab();
+    document.addEventListener('visibilitychange', grab);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', grab);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [status]);
+
   const saveTrip = useCallback(async (vid: number) => {
     const t = tripRef.current;
     tripRef.current = undefined;
