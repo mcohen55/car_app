@@ -1,4 +1,4 @@
-# What's new in WrenchBuddy
+# What's new in WrenchRookie
 
 Each release gets a version number (major.minor.fix). The app shows this list under Account > What's new.
 Write entries for a driver, not a programmer: say what you can now do, not how it was built.
@@ -6,6 +6,10 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 ## Coming next
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
+
+## 2.0.0 (December 6, 2026)
+
+- **WrenchBuddy is now WrenchRookie**: same app, new name. Your cars, drives, codes and manuals are all still here. The new main link is wrenchrookie.vercel.app, and the old wrenchbuddy.vercel.app link keeps working.
 
 ## 1.6.0 (December 5, 2026)
 

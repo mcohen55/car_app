@@ -1,6 +1,6 @@
 {
-  "name": "WrenchBuddy",
-  "short_name": "WrenchBuddy",
+  "name": "WrenchRookie",
+  "short_name": "WrenchRookie",
   "description": "Your cars' maintenance, live data, trouble codes, DIY guides and manuals.",
   "start_url": "/",
   "display": "standalone",

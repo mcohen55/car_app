@@ -102,7 +102,7 @@ export function CarScannerImportModal({ vehicle, onClose }: { vehicle: Vehicle; 
       setWhen(toLocalInput(guess));
       setPasting(false);
     } catch (e) {
-      setErr(e instanceof ImportError ? e.message : "WrenchBuddy couldn't read that file.");
+      setErr(e instanceof ImportError ? e.message : "WrenchRookie couldn't read that file.");
     }
   };
 
