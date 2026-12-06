@@ -1,11 +1,11 @@
-# How changes reach WrenchBuddy
+# How changes reach WrenchRookie
 
 There are three branches that matter and two copies of the app.
 
 | Branch | Copy of the app | Link |
 | --- | --- | --- |
-| `main` | The real app | https://wrenchbuddy.vercel.app (main link; explorer-crv-garage / garagewise .vercel.app also work) |
-| `staging` | The test site | https://wrenchbuddy-test.vercel.app (Vercel sign-in required) |
+| `main` | The real app | https://wrenchrookie.vercel.app (main link; wrenchbuddy / explorer-crv-garage / garagewise .vercel.app also work) |
+| `staging` | The test site | https://wrenchrookie-test.vercel.app (Vercel sign-in required; wrenchbuddy-test also works) |
 | feature branches | A preview per pull request | the link Vercel posts on the pull request |
 
 ## Everyday changes
