@@ -139,7 +139,7 @@
 .lp-how li span { color: #a9b7c6; line-height: 1.5; }
 .lp-need { margin-top: 110px !important; }
 .lp-need-grid { margin-top: 30px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.lp-need-grid > div { background: #1a2638; border-radius: 20px; padding: 22px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+.lp-need-grid > div { background: #1a2638; border-radius: 20px; padding: 22px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; align-content: start; gap: 6px 14px; }
 .lp-need-grid svg { grid-row: span 2; color: var(--steel); margin-top: 2px; }
 .lp-need-grid b { color: #fff; font-size: 17px; }
 .lp-need-grid span { color: #a9b7c6; line-height: 1.5; font-size: 15px; }
