@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { CloudCog } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Field } from '../components/ui';
-import { Brand } from '../components/Brand';
+import { AuthPanel } from '../components/AuthPanel';
 
 type Mode = 'signin' | 'signup' | 'reset';
 
@@ -55,15 +55,9 @@ export default function SignInPage() {
   const cta = { signin: 'Sign in', signup: 'Create account', reset: 'Send reset link' }[mode];
 
   return (
-    <div className="auth-wrap">
-      <form className="card auth-card stack" onSubmit={submit}>
-        <div className="auth-brand"><Brand size={44} /></div>
-        <div>
-          <h1 style={{ fontSize: 24 }}>{title}</h1>
-          <p className="dim small" style={{ marginTop: 6 }}>
-            Your cars, service history and manuals, on your laptop and your phone.
-          </p>
-        </div>
+    <AuthPanel>
+      <form className="auth-form" onSubmit={submit}>
+        <h1>{title}</h1>
         <Field label="Email">
           <input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
@@ -95,7 +89,7 @@ export default function SignInPage() {
         </div>
         <p className="faint small row" style={{ gap: 6 }}><CloudCog size={14} /> Signed in, your data syncs to every device you use.</p>
       </form>
-    </div>
+    </AuthPanel>
   );
 }
 

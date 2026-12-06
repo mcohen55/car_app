@@ -8,7 +8,7 @@
   display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px;
   border: 1px solid var(--line); background: var(--bg-elev-2); font-size: 13px; font-weight: 600; text-decoration: none; color: var(--text);
 }
-.chip-link:hover { border-color: var(--accent); }
+.chip-link:hover { border-color: var(--link); }
 .guide-row { text-decoration: none; color: inherit; }
 .guide-row:hover { background: color-mix(in srgb, var(--bg-elev-2) 60%, transparent); }
 @media (max-width: 640px) {
@@ -24,7 +24,7 @@
 .progress-steps li.done { color: var(--text-dim); }
 .progress-steps li.done svg { color: var(--ok); }
 .progress-steps li.now { font-weight: 600; }
-.progress-steps li.now svg { color: var(--accent); }
+.progress-steps li.now svg { color: var(--link); }
 
 /* guide */
 .guide { display: flex; flex-direction: column; gap: 18px; max-width: 900px; }
@@ -130,7 +130,7 @@
   border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: zoom-in;
 }
 .figure img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.figure:hover { border-color: var(--accent); }
+.figure:hover { border-color: var(--link); }
 .figure:disabled { cursor: default; }
 .figure-loading { display: grid; place-items: center; height: 100%; color: var(--text-faint); }
 .figure-cap {

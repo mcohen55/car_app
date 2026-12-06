@@ -186,7 +186,7 @@ export default function ManualPage() {
   }, [manual?.id, manual?.indexed]);
 
   if (!active)
-    return <div className="card"><Empty icon={<BookOpen size={22} />} title="Add a vehicle first"><Link to="/" className="btn primary">Go to Garage</Link></Empty></div>;
+    return <div className="card"><Empty icon={<BookOpen size={22} />} title="Add your car to start"><Link to="/welcome" className="btn primary">Add your car</Link></Empty></div>;
 
   const remove = async () => {
     if (!manual || !window.confirm('Remove this manual from the app?')) return;

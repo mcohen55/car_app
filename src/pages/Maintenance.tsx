@@ -316,7 +316,7 @@ export default function MaintenancePage() {
 
   if (!active)
     return (
-      <div className="card"><Empty icon={<Wrench size={22} />} title="Add a vehicle first"><Link to="/" className="btn primary">Go to Garage</Link></Empty></div>
+      <div className="card"><Empty icon={<Wrench size={22} />} title="Add your car to start"><Link to="/welcome" className="btn primary">Add your car</Link></Empty></div>
     );
 
   const template = TEMPLATES.find((t) => t.id === active.templateId);

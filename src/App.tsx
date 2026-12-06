@@ -1,19 +1,23 @@
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Car, ChevronLeft, Gauge as GaugeIcon, LogOut, RefreshCw, Wrench } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { AlertTriangle, Car, ChevronLeft, Gauge as GaugeIcon, Wrench } from 'lucide-react';
 import { AuthProvider, useAuth, useSyncStatus } from './state/auth';
-import { syncNow } from './lib/sync';
 import { supabase } from './lib/supabase';
-import { Modal, fmtDate } from './components/ui';
 import { autoSendPictures } from './lib/pageImages';
 import SignInPage, { NewPasswordPage } from './pages/SignIn';
 import { ObdProvider, useObd } from './state/obd';
 import { VehicleProvider, useVehicles } from './state/vehicle';
 import GaragePage from './pages/Garage';
 import HomePage from './pages/Home';
+import AccountPage, { syncLabel } from './pages/Account';
+import WelcomePage from './pages/Welcome';
+
+// Designs for screens not built yet (households, plans). Loaded only when someone opens /preview.
+const PreviewRoutes = lazy(() => import('./pages/preview/Preview'));
+const FULL_BLEED = /^\/preview\/(landing|signin|confirm|invite)/;
 import { Brand } from './components/Brand';
 import { TestSiteBanner, WhatsNewModal } from './components/WhatsNew';
-import { shortVersionLabel, versionLabel } from './lib/release';
+import { shortVersionLabel } from './lib/release';
 import DashboardPage from './pages/Dashboard';
 import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
@@ -91,14 +95,6 @@ function CarLink() {
   );
 }
 
-function syncLabel(s: ReturnType<typeof useSyncStatus>) {
-  if (s.phase === 'syncing') return 'Syncing…';
-  if (s.phase === 'offline') return 'Offline · changes saved here';
-  if (s.phase === 'error') return 'Sync problem · will retry';
-  if (s.lastSynced) return 'Synced';
-  return 'Connecting…';
-}
-
 function SidebarSync() {
   const s = useSyncStatus();
   const [whatsNew, setWhatsNew] = useState(false);
@@ -113,75 +109,28 @@ function SidebarSync() {
 }
 
 function AccountButton() {
-  const { session, signOut } = useAuth();
+  const { session } = useAuth();
   const s = useSyncStatus();
-  const [open, setOpen] = useState(false);
-  const [confirmOut, setConfirmOut] = useState(false);
-  const [whatsNew, setWhatsNew] = useState(false);
   const bad = s.phase === 'error' || s.phase === 'offline';
   const initial = (session?.user.email ?? '?').charAt(0).toUpperCase();
   return (
-    <>
-      <button className="avatar-btn" onClick={() => setOpen(true)} aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
-        {initial}
-        {(bad || s.phase === 'syncing') && <i className={`avatar-badge ${bad ? 'bad' : 'busy'}`} />}
-      </button>
-      {open && (
-        <Modal
-          title="Account"
-          onClose={() => {
-            setOpen(false);
-            setConfirmOut(false);
-          }}
-          footer={
-            confirmOut ? (
-              <>
-                <button className="btn ghost" onClick={() => setConfirmOut(false)}>Cancel</button>
-                <button className="btn danger" onClick={() => void signOut()}>Sign out</button>
-              </>
-            ) : (
-              <>
-                <button className="btn ghost" onClick={() => setConfirmOut(true)}><LogOut size={16} />Sign out</button>
-                <button className="btn primary" onClick={() => void syncNow()} disabled={s.phase === 'syncing'}><RefreshCw size={16} />Sync now</button>
-              </>
-            )
-          }
-        >
-          <div className="stack">
-            <div>
-              <div className="stat-label">Signed in as</div>
-              <div className="email">{session?.user.email}</div>
-            </div>
-            <div>
-              <div className="stat-label">Sync</div>
-              <div>{syncLabel(s)}{s.lastSynced && s.phase !== 'syncing' ? ` · last ${fmtDate(s.lastSynced)} ${new Date(s.lastSynced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}</div>
-              {s.pending > 0 && <div className="small faint">{s.pending} change{s.pending === 1 ? '' : 's'} waiting to upload</div>}
-              {s.phase === 'error' && s.error && <div className="small faint">{s.error}</div>}
-            </div>
-            <div>
-              <div className="stat-label">App version</div>
-              <div className="version-row">
-                <span>{versionLabel()}</span>
-                <button className="btn ghost sm" onClick={() => setWhatsNew(true)}>What's new</button>
-              </div>
-            </div>
-            {confirmOut && (
-              <div className="banner warn small">Signing out removes your data from this device. It stays in your account and comes back when you sign in again.</div>
-            )}
-          </div>
-        </Modal>
-      )}
-      {whatsNew && <WhatsNewModal onClose={() => setWhatsNew(false)} />}
-    </>
+    <Link to="/account" className="avatar-btn" aria-label={`Account: ${syncLabel(s)}`} title={syncLabel(s)}>
+      {initial}
+      {(bad || s.phase === 'syncing') && <i className={`avatar-badge ${bad ? 'bad' : 'busy'}`} />}
+    </Link>
   );
 }
 
 function Shell() {
+  const { pathname } = useLocation();
   useEffect(() => {
     void autoSendPictures();
   }, []);
+  if (pathname === '/welcome') return <WelcomePage />;
+  if (FULL_BLEED.test(pathname)) return <Suspense fallback={null}><Routes><Route path="/preview/*" element={<PreviewRoutes />} /></Routes></Suspense>;
+  // The Drive screen is read in the car, often at night: it switches the whole shell to the logo's navy.
   return (
-    <div className="shell">
+    <div className={`shell ${pathname === '/dashboard' ? 'drive-mode' : ''}`}>
       <aside className="sidebar">
         <Brand to="/" />
         <TabLinks className="nav-link" />
@@ -209,6 +158,8 @@ function Shell() {
             <Route path="/fix" element={<GuidesHome />} />
             <Route path="/fix/new" element={<GuideStart />} />
             <Route path="/fix/:id" element={<GuideView />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/preview/*" element={<Suspense fallback={null}><PreviewRoutes /></Suspense>} />
           </Routes>
         </main>
       </div>
