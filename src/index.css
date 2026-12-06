@@ -13,7 +13,7 @@
   --navy-line: #33435a;
   --steel: #6f8fb8; /* logo outline: data, info, secondary marks (not for small text) */
   --link: #3d5f8f; /* steel, darkened for readable links and secondary buttons */
-  --gold: #ffc145; /* plan badges only */
+  --gold: #ffc145; /* plan badges on light screens; on navy it is the logo tassel (dials, lamps, highlights) */
   --accent-ink: #ffffff;
   --brand-orange: #f26a12;
   --ok: #248a3d;
