@@ -256,7 +256,7 @@ function SavedScan({ scan, onClose }: { scan: import('../db').DtcScan; onClose: 
         <div>
           <h2>Scan from {fmtDate(scan.date)}</h2>
           <p className="small dim">
-            {scan.source === 'carscanner' ? 'Imported from Car Scanner' : 'Scanned in WrenchBuddy'}
+            {scan.source === 'carscanner' ? 'Imported from Car Scanner' : 'Scanned in WrenchRookie'}
             {scan.modules?.length ? ` · ${scan.modules.length} module${scan.modules.length === 1 ? '' : 's'} checked` : ''}
           </p>
         </div>

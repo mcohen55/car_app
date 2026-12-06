@@ -529,7 +529,7 @@ export function parseCarScanner(text: string, fileName = ''): CarScannerImport {
   }
   const scan = parseDtcReport(clean);
   if (scan) return scan;
-  throw new ImportError("WrenchBuddy couldn't find a drive recording or trouble codes in that. Share a recording as CSV, or a trouble code report.");
+  throw new ImportError("WrenchRookie couldn't find a drive recording or trouble codes in that. Share a recording as CSV, or a trouble code report.");
 }
 
 // ---------- reading a saved drive ----------

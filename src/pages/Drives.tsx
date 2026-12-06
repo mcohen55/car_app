@@ -280,7 +280,7 @@ export function DriveView() {
       <div className="page-head">
         <div>
           <h1>Drive</h1>
-          <p className="dim">{driveWhen(trip, true)}{trip.source === 'carscanner' ? ' · from Car Scanner' : rec ? ' · recorded in WrenchBuddy' : ''}</p>
+          <p className="dim">{driveWhen(trip, true)}{trip.source === 'carscanner' ? ' · from Car Scanner' : rec ? ' · recorded in WrenchRookie' : ''}</p>
         </div>
         <button className="btn ghost danger sm" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />Delete</button>
       </div>
