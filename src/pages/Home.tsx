@@ -59,8 +59,8 @@ export default function HomePage() {
           <CarArt vehicle={active} />
         </button>
       </section>
+      {due && <div className="showroom-ruler"><MileageRuler vehicle={active} due={due} /></div>}
       <aside className="showroom-side">
-        {due && <MileageRuler vehicle={active} due={due} />}
         <Specs vehicle={active} />
         <button className="btn primary lg" onClick={() => nav('/car')}>Open {active.nickname || active.model}</button>
       </aside>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMAILS } from './emailTemplates';
+import { EMAILS, LOGO } from './emailTemplates';
 
 type Key = keyof typeof EMAILS;
 
@@ -16,7 +16,7 @@ export function Emails() {
       </div>
       <div className="mail">
         <div className="mail-head"><span className="dim small">Subject</span><b>{e.subject}</b></div>
-        <iframe title={e.name} srcDoc={e.html('#')} className="mail-frame" />
+        <iframe title={e.name} srcDoc={e.html('#').replace(LOGO, `${window.location.origin}/icon-192.png`)} className="mail-frame" />
       </div>
     </div>
   );

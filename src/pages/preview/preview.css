@@ -22,7 +22,7 @@
 .grab { width: 38px; height: 5px; border-radius: 3px; background: #d1d1d6; align-self: center; margin-bottom: 4px; }
 @media (min-width: 821px) { .grab { display: none; } }
 .plan-chip { align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 6px; padding: 3px 8px; background: var(--gold); color: var(--navy); }
-.plan-chip.plus { background: #dfe8f4; color: var(--link); }
+.plan-chip.plus { background: #3d5f8f; color: #fff; font-size: 12px; }
 .gets { list-style: none; margin: 2px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .gets li { display: flex; gap: 12px; align-items: center; font-size: 15px; line-height: 1.35; }
 .gets i { flex: none; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 8px; background: #eef2f6; color: var(--navy); font-style: normal; font-weight: 800; font-size: 13px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
@@ -108,7 +108,7 @@
 .lp-dial-read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .lp-dial-n { font-size: clamp(44px, 5.2vw, 76px); font-weight: 300; letter-spacing: -0.03em; color: #fff; line-height: 1; }
 .lp-dial-u { font-size: 13px; color: #8fa3bd; letter-spacing: 0.06em; margin-top: 6px; }
-.lp-dial-l { font-size: 13px; font-weight: 600; color: var(--steel); margin-top: 12px; }
+.lp-dial-l { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-size: 13px; font-weight: 600; color: var(--steel); }
 .lp-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .lp-center h1 { font-size: clamp(38px, 4.2vw, 60px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 800; color: #fff; text-wrap: balance; }
 .lp-center h1 em { font-style: normal; color: var(--gold); }
@@ -131,23 +131,23 @@
 .lp section:not(.lp-cluster) { padding: 0 clamp(16px, 4.4vw, 64px); max-width: 1180px; margin: 0 auto; }
 .lp h2 { font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.03em; line-height: 1.1; color: #fff; }
 .lp-how { margin-top: 110px !important; }
-.lp-how ol { list-style: none; padding: 0; margin: 36px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid #26354b; }
-.lp-how li { padding: 26px 28px 0 0; display: flex; flex-direction: column; gap: 10px; }
-.lp-how li + li { padding-left: 28px; border-left: 1px solid #26354b; }
-.lp-how li svg { color: var(--accent); }
-.lp-how li b { font-size: 20px; color: #fff; letter-spacing: -0.01em; }
-.lp-how li span { color: #a9b7c6; line-height: 1.5; }
-.lp-need { margin-top: 110px !important; }
-.lp-need-grid { margin-top: 30px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.lp-need-grid > div { background: #1a2638; border-radius: 20px; padding: 22px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; align-content: start; gap: 6px 14px; }
-.lp-need-grid svg { grid-row: span 2; color: var(--steel); margin-top: 2px; }
-.lp-need-grid b { color: #fff; font-size: 17px; }
-.lp-need-grid span { color: #a9b7c6; line-height: 1.5; font-size: 15px; }
+.lp-trip { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; position: relative; }
+.lp-trip::before { content: ''; position: absolute; left: 28px; right: calc((100% - 64px) / 3 - 28px); top: 27px; height: 2px; background: linear-gradient(90deg, var(--steel), var(--gold) 50%, var(--dot-ok)); opacity: 0.45; }
+.lp-trip li { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.lp-lamp { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #111a27; box-shadow: 0 0 0 2px currentColor, 0 0 24px -2px currentColor; margin-bottom: 8px; }
+.lp-lamp.steel { color: var(--steel); } .lp-lamp.gold { color: var(--gold); } .lp-lamp.ok { color: var(--dot-ok); }
+.lp-trip b { font-size: 20px; color: #fff; letter-spacing: -0.01em; }
+.lp-trip li > span:last-child { color: #a9b7c6; line-height: 1.5; }
+.lp-compat { max-width: 1180px; margin: 22px auto 0; padding: 0 clamp(16px, 4.4vw, 64px); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 14px; color: #b9c6d6; text-align: center; }
+.lp-compat > span { display: inline-flex; align-items: center; gap: 7px; }
+.lp-compat svg { color: var(--steel); }
+.lp-compat .faint { flex-basis: 100%; justify-content: center; color: #7f90a6; font-size: 13px; }
 .lp-plans { margin-top: 110px !important; }
 .lp-plan-row { margin-top: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .lp-plan-row > div { background: #f8f9fb; color: #1b2636; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 6px; }
-.lp-plan-row > div.pro { background: var(--gold); }
-.lp-plan-row b { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
+.lp-plan-row > div.pro { background: var(--navy-2); color: #fff; box-shadow: inset 0 0 0 1.5px var(--gold); }
+.lp-plan-row > div.pro small, .lp-plan-row > div.pro p { color: #c3cedb; }
+.lp-plan-row h3 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .lp-plan-row .num { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
 .lp-plan-row small { font-size: 16px; font-weight: 600; color: #4b5a6e; }
 .lp-plan-row p { color: #3c4656; line-height: 1.45; font-size: 15px; }
@@ -172,8 +172,11 @@
   .lp-dial { width: min(100%, 190px); }
   .lp-dial-n { font-size: 38px; }
   .lp-lights { flex-direction: column; gap: 6px; align-items: center; bottom: 18px; font-size: 12px; position: static; transform: none; grid-column: 1 / -1; }
-  .lp-how ol, .lp-plan-row { grid-template-columns: 1fr; }
-  .lp-how li, .lp-how li + li { padding: 22px 0; border-left: 0; border-bottom: 1px solid #26354b; }
-  .lp-need-grid { grid-template-columns: 1fr; }
-  .lp-how, .lp-need, .lp-plans, .lp-promise { margin-top: 70px !important; }
+  .lp-trip, .lp-plan-row { grid-template-columns: 1fr; }
+  .lp-trip::before { left: 27px; right: auto; top: 28px; bottom: 28px; width: 2px; height: auto; background: linear-gradient(180deg, var(--steel), var(--gold) 50%, var(--dot-ok)); }
+  .lp-trip li { padding-left: 76px; min-height: 56px; }
+  .lp-lamp { position: absolute; left: 0; top: 0; }
+  .lp-compat { justify-content: flex-start; text-align: left; flex-direction: column; }
+  .lp-compat .faint { justify-content: flex-start; }
+  .lp-how, .lp-plans, .lp-promise { margin-top: 70px !important; }
 }

@@ -6,7 +6,8 @@
 
 const NAVY = '#1b2636';
 const ORANGE = '#e8620c';
-const LOGO = 'https://wrenchrookie.vercel.app/icon-192.png';
+/** Sent emails need the absolute address; the in-app preview swaps in the local copy (see Emails.tsx). */
+export const LOGO = 'https://wrenchrookie.vercel.app/icon-192.png';
 
 function shell(preheader: string, body: string, footer: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>WrenchRookie</title></head>

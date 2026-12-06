@@ -62,7 +62,7 @@ function AddCar({ onDone }: { onDone: (v: Vehicle) => void }) {
     const now = new Date().toISOString();
     const v = {
       nickname: '', year: chosen.year, make: chosen.make, model: chosen.model, trim: chosen.trim, engine: chosen.engine,
-      vin: car ? vin : undefined, paint: paint || undefined, odometer, odometerUpdatedAt: now,
+      vin: car ? vin : undefined, paint: paint || paintsFor(chosen)[0].name, odometer, odometerUpdatedAt: now,
       templateId: t.id, schedule: t.items, createdAt: now,
     } as Omit<Vehicle, 'id'>;
     const id = (await db.vehicles.add(v as Vehicle)) as number;

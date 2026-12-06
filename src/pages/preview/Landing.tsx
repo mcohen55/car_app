@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Bluetooth, BookOpen, Check, Laptop, Lock, Smartphone, Wrench } from 'lucide-react';
+import { ArrowRight, Bluetooth, Check, Laptop, Lock, Smartphone, Wrench } from 'lucide-react';
 import { Brand } from '../../components/Brand';
 import { DTC_LIBRARY, SEVERITY_TEXT } from '../../data/dtcCodes';
 import { SAMPLE_PRICES } from './Preview';
@@ -47,7 +47,7 @@ function CodeLookup() {
   return (
     <div className="lp-lookup">
       <form onSubmit={(e) => { e.preventDefault(); setCode(c); }} className="lp-look">
-        <input value={q} onChange={(e) => { setQ(e.target.value); setCode(undefined); }} placeholder="Type a code, like P0420" aria-label="Trouble code" maxLength={8} autoCapitalize="characters" />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setCode(undefined); }} placeholder="A code, like P0420" aria-label="Trouble code" maxLength={8} autoCapitalize="characters" />
         <button className="btn primary">Explain it</button>
       </form>
       {code && (
@@ -70,9 +70,9 @@ function CodeLookup() {
 }
 
 const STEPS = [
-  { icon: Bluetooth, t: 'Plug in a $20 adapter', d: 'It goes in the port under the steering wheel. Every car sold in the US since 1996 has one.' },
-  { icon: Smartphone, t: 'Open WrenchRookie', d: 'On iPhone in the free Bluefy browser, or in Chrome or Edge on a computer. Add your car by its VIN.' },
-  { icon: Wrench, t: 'Know what to do', d: 'Live readings, what’s due next, and warning lights turned into plain English with a fix rated for a beginner.' },
+  { icon: Bluetooth, lamp: 'steel', t: 'Plug in a $20 adapter', d: 'It goes in the port under the steering wheel. Every car sold in the US since 1996 has one.' },
+  { icon: Smartphone, lamp: 'gold', t: 'Open WrenchRookie', d: 'On iPhone in the free Bluefy browser, or in Chrome or Edge on a computer. Add your car by its VIN.' },
+  { icon: Wrench, lamp: 'ok', t: 'Know what to do', d: 'Live readings, what’s due next, and warning lights turned into plain English with a fix rated for a beginner.' },
 ];
 
 export function Landing() {
@@ -97,32 +97,28 @@ export function Landing() {
         <Dial value={196} max={260} label="Coolant · normal" unit="°F" tone="gold" fmt={(n) => `${Math.round(n)}°`} />
         <div className="lp-lights" aria-hidden="true"><span><i />No trouble codes</span><span><i />Battery 14.2 V</span><span><i className="soon" />Oil change in 1,210 mi</span></div>
       </section>
+      <p id="need" className="lp-compat">
+        <span><Bluetooth size={16} />A Bluetooth LE adapter (tested with the Veepeak OBDCheck BLE+)</span>
+        <span><Laptop size={16} />Chrome or Edge on a computer or Android</span>
+        <span><Smartphone size={16} />iPhone with the free Bluefy browser</span>
+        <span className="faint">Classic Bluetooth and Wi-Fi adapters can’t connect to a browser. Maintenance, manuals and history work without an adapter.</span>
+      </p>
 
       <section id="how" className="lp-how">
         <h2>From plug-in to an answer in about five minutes</h2>
-        <ol>
-          {STEPS.map(({ icon: Icon, t, d }) => (
-            <li key={t}><Icon size={22} /><b>{t}</b><span>{d}</span></li>
+        <ol className="lp-trip">
+          {STEPS.map(({ icon: Icon, lamp, t, d }) => (
+            <li key={t}><span className={`lp-lamp ${lamp}`}><Icon size={22} /></span><b>{t}</b><span>{d}</span></li>
           ))}
         </ol>
-      </section>
-
-      <section id="need" className="lp-need">
-        <h2>What you need</h2>
-        <div className="lp-need-grid">
-          <div><Bluetooth size={20} /><b>A Bluetooth LE adapter</b><span>“BLE” or “Bluetooth 4.0” on the box. Tested with the Veepeak OBDCheck BLE+. Classic Bluetooth and Wi-Fi adapters can’t talk to a browser.</span></div>
-          <div><Smartphone size={20} /><b>iPhone</b><span>Use the free Bluefy browser for live data. Everything else works in Safari too.</span></div>
-          <div><Laptop size={20} /><b>Computer or Android</b><span>Chrome or Edge on Windows, Mac, Chromebook or Android.</span></div>
-          <div><BookOpen size={20} /><b>Optional: your manual</b><span>Add your car’s service or owner’s manual as a PDF and search every page.</span></div>
-        </div>
       </section>
 
       <section id="plans" className="lp-plans">
         <h2>Start free. Upgrade when you want more.</h2>
         <div className="lp-plan-row">
-          <div><b>Free</b><span className="num">$0</span><p>Core gauges, trouble codes, maintenance, service history, one try of each AI feature.</p></div>
-          <div><b>Plus</b><span className="num">$19.99<small>/yr</small></span><p>Every sensor, transmission temp, all warnings, full drive history, manual pictures.</p></div>
-          <div className="pro"><b>Pro</b><span className="num">$7.99<small>/mo</small></span><p>Plus 5 repair guides, 50 questions and 10 bill checks a month, for the whole household.</p></div>
+          <div><h3>Free</h3><span className="num">$0</span><p>Core gauges, trouble codes, maintenance, service history, one try of each AI feature.</p></div>
+          <div><h3>Plus</h3><span className="num">$19.99<small>/yr</small></span><p>Every sensor, transmission temp, all warnings, full drive history, manual pictures.</p></div>
+          <div className="pro"><h3>Pro <span className="badge-gold">Best for DIY</span></h3><span className="num">$59.99<small>/yr</small></span><p>Everything in Plus, with 5 repair guides, 50 questions and 10 bill checks a month, for the whole household. Or $7.99 a month.</p></div>
         </div>
         <p className="lp-fine">{SAMPLE_PRICES}</p>
       </section>

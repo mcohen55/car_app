@@ -2,10 +2,10 @@
  * Designs for the multi-user screens that aren't built yet (households, plans, sign in with Apple/Google, privacy, emails).
  * They use sample data and do nothing when tapped. Open them at /preview while signed in; nothing in the app links here.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import './preview.css';
 import { Link, Route, Routes, useParams } from 'react-router-dom';
-import { Check, ChevronRight, Crown, Download, Lock, LogOut, Mail, MapPin, Shield, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Crown, History, Image as ImageIcon, Plus, Thermometer, Download, Lock, LogOut, Mail, MapPin, Shield, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { Brand } from '../../components/Brand';
 import { CarArt } from '../../components/CarArt';
 import { Section } from '../Account';
@@ -217,10 +217,10 @@ function PlansPreview() {
   );
 }
 
-const UPGRADES: Record<string, { plan: 'Plus' | 'Pro'; title: string; why: string; gets: [string, string][]; price: string }> = {
-  guides: { plan: 'Pro', title: 'Get a step-by-step guide for every fix', why: 'You’ve used your free repair guide. Pro covers everyone in your household.', gets: [['5', 'repair guides a month, from your own manual'], ['50', 'questions about your car'], ['10', 'mechanic bills checked for fair prices'], ['+', 'Everything in Plus: all sensors, warnings, full drive history']], price: 'pro' },
-  sensors: { plan: 'Plus', title: 'See transmission temperature, and 54 more sensors', why: 'Free shows the core gauges. Plus reads everything your car reports.', gets: [['60+', 'sensors, any of them as a gauge'], ['°F', 'Transmission temperature and misfire check'], ['!', 'Warnings for every limit you set'], ['∞', 'Full drive and MPG history']], price: 'plus' },
-  pictures: { plan: 'Plus', title: 'See the manual’s diagrams, not just its words', why: 'Free searches your manual’s text. Plus shows each page as a picture, with the diagrams and torque tables.', gets: [['p.', 'Page pictures in search and in guides'], ['60+', 'sensors and the gauge picker'], ['∞', 'Unlimited cars and full drive history']], price: 'plus' },
+const UPGRADES: Record<string, { plan: 'Plus' | 'Pro'; title: string; why: string; gets: [ReactNode, string][]; price: string }> = {
+  guides: { plan: 'Pro', title: 'Get a step-by-step guide for every fix', why: 'You’ve used your free repair guide. Pro covers everyone in your household.', gets: [['5', 'repair guides a month, from your own manual'], ['50', 'questions about your car'], ['10', 'mechanic bills checked for fair prices'], [<Plus size={18} />, 'Everything in Plus: all sensors, warnings, full drive history']], price: 'pro' },
+  sensors: { plan: 'Plus', title: 'See transmission temperature, and 54 more sensors', why: 'Free shows the core gauges. Plus reads everything your car reports.', gets: [['60+', 'sensors, any of them as a gauge'], [<Thermometer size={18} />, 'Transmission temperature and misfire check'], [<AlertTriangle size={18} />, 'Warnings for every limit you set'], [<History size={18} />, 'Full drive and MPG history']], price: 'plus' },
+  pictures: { plan: 'Plus', title: 'See the manual’s diagrams, not just its words', why: 'Free searches your manual’s text. Plus shows each page as a picture, with the diagrams and torque tables.', gets: [[<ImageIcon size={18} />, 'Page pictures in search and in guides'], ['60+', 'sensors and the gauge picker'], [<History size={18} />, 'Unlimited cars and full drive history']], price: 'plus' },
 };
 
 function UpgradeSheet({ kind }: { kind: string }) {
@@ -230,7 +230,6 @@ function UpgradeSheet({ kind }: { kind: string }) {
     <div className="pv-sheet-wrap">
       <div className="pv-sheet upgrade" role="dialog" aria-label={u.title}>
         <span className="grab" />
-        <span className={`plan-chip ${u.plan.toLowerCase()}`}>{u.plan}</span>
         <h2>{u.title}</h2>
         <p className="dim">{u.why}</p>
         <ul className="gets">{u.gets.map(([n, t]) => <li key={t}><i>{n}</i>{t}</li>)}</ul>

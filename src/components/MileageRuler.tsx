@@ -32,11 +32,18 @@ export function MileageRuler({ vehicle, due, max = 4, to = '/maintenance' }: { v
     if (g) g.more++;
     else groups.push({ ...p, more: 0 });
   }
-  const ahead = groups.slice(0, max - Math.min(overdue.length, 1));
+  // The track covers up to 30,000 mi; anything farther waits until it's closer (unless nothing else is ahead).
+  const near = groups.filter((g) => g.at.miles <= 30000);
+  const ahead = (near.length ? near : groups.slice(0, 1)).slice(0, max - Math.min(overdue.length, 1));
   const far = ahead.length ? ahead[ahead.length - 1].at.miles : STEP;
-  const span = Math.min(30000, Math.max(STEP, Math.ceil((far * 1.12) / STEP) * STEP));
+  const span = Math.max(STEP, Math.ceil((far * 1.06) / STEP) * STEP);
   const pos = (m: number) => Math.min(100, Math.max(0, (m / span) * 100));
   const anySchedule = placed.some((p) => p.at.bySchedule);
+  // One numbered mark per stop on the track, and the same number on its row below, so every name reads in full.
+  const stops = [
+    ...(overdue.length ? [{ key: 'overdue', cls: 'overdue', at: 0, name: overdue.length === 1 ? overdue[0].d.item.name : `${overdue.length} items`, more: 0, when: 'Overdue' }] : []),
+    ...ahead.map(({ d, at, more }) => ({ key: String(d.item.id), cls: d.state === 'soon' ? 'soon' : '', at: at.miles, name: d.item.name, more, when: `in ${fmtMiles(at.miles)} mi` })),
+  ];
 
   return (
     <Link to={to} className="ruler" aria-label="What's next for this car">
@@ -44,34 +51,27 @@ export function MileageRuler({ vehicle, due, max = 4, to = '/maintenance' }: { v
         <h3>What’s next</h3>
         <span className="faint small">{anySchedule ? 'From the factory schedule' : 'From your service history'}</span>
       </div>
-      <div className="ruler-track" role="list">
+      <div className="ruler-track" aria-hidden="true">
         <div className="ruler-line" />
         {Array.from({ length: span / STEP - 1 }, (_, i) => (
           <i key={i} className="ruler-tick" style={{ left: `${pos((i + 1) * STEP)}%` }} />
         ))}
+        <i className="ruler-now" />
+        {stops.map((s, i) => (
+          <span key={s.key} className={`ruler-mark ${s.cls}`} style={{ left: `${pos(s.at)}%` }}>{i + 1}</span>
+        ))}
         <span className="ruler-end ruler-start num">Now · {fmtMiles(vehicle.odometer)}</span>
         <span className="ruler-end ruler-stop num">+{fmtMiles(span)} mi</span>
-        <i className="ruler-now" />
-        {overdue.length > 0 && (
-          <div role="listitem" className="ruler-pin overdue edge-l" style={{ left: '0%' }}>
-            <i />
-            <b>{overdue.length === 1 ? overdue[0].d.item.name : `${overdue.length} items`}</b>
-            <span>Overdue</span>
-          </div>
-        )}
-        {ahead.map(({ d, at, more }, i) => (
-          <div
-            role="listitem"
-            key={d.item.id}
-            className={`ruler-pin ${d.state === 'soon' ? 'soon' : ''} ${i % 2 === (overdue.length ? 0 : 1) ? 'low' : ''} ${pos(at.miles) > 84 ? 'edge-r' : pos(at.miles) < 12 ? 'edge-l' : ''}`}
-            style={{ left: `${pos(at.miles)}%` }}
-          >
-            <i />
-            <b>{d.item.name}{more > 0 && <em> +{more}</em>}</b>
-            <span className="num">{fmtMiles(at.miles)} mi</span>
-          </div>
-        ))}
       </div>
+      <ol className="ruler-list">
+        {stops.map((s, i) => (
+          <li key={s.key} className={s.cls}>
+            <span className="ruler-mark">{i + 1}</span>
+            <b>{s.name}{s.more > 0 && <em> and {s.more} more</em>}</b>
+            <span className="num">{s.when}</span>
+          </li>
+        ))}
+      </ol>
     </Link>
   );
 }
