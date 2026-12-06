@@ -7,6 +7,10 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 2.1.0 (December 6, 2026)
+
+- **New WrenchRookie logo**: the wrench with glasses now wears a graduation cap. You'll see it in the app, the browser tab and on your home screen (re-add the app to your home screen to update its icon).
+
 ## 2.0.0 (December 6, 2026)
 
 - **WrenchBuddy is now WrenchRookie**: same app, new name. Your cars, drives, codes and manuals are all still here. The new main link is wrenchrookie.vercel.app, and the old wrenchbuddy.vercel.app link keeps working.
