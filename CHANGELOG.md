@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 2.2.0 (December 6, 2026)
+
 - **A cleaner look**: orange now marks only the main button on each screen; links and secondary buttons use the logo's steel blue.
 - **Drive goes dark in the car**: the Drive screen uses the logo's navy, easier to read at night, and explains exactly what live data needs on the device you're using, plus what to try when the adapter won't connect.
 - **What's next**: your car's home shows upcoming service along the miles ahead, from your history or the factory schedule.
