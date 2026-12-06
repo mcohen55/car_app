@@ -146,6 +146,37 @@ function AlertSettingsModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: (
   );
 }
 
+/** What live data needs, with this device's answer marked, and what to try when a connection fails. */
+function AdapterHelp({ canBle, error }: { canBle: boolean; error?: string }) {
+  const ios = isIos();
+  const here = canBle ? 'works' : 'no';
+  return (
+    <div className={`adapter-help ${error ? 'failed' : ''}`}>
+      {error ? (
+        <>
+          <div className="row" style={{ gap: 10 }}><AlertTriangle size={20} color="var(--bad)" /><h2>Couldn’t connect</h2></div>
+          <p className="dim small">{error}</p>
+          <ol className="try-list">
+            <li>Turn the key to On or start the engine. Most adapters sleep when the car is off.</li>
+            <li>Check the adapter’s light is on and it’s pushed fully into the port under the dash.</li>
+            <li>Close other car apps on this device (Car Scanner, OBD Fusion). Only one app can use the adapter at a time.</li>
+            <li>Still stuck? Unplug the adapter for 10 seconds, plug it back in and connect again.</li>
+          </ol>
+        </>
+      ) : (
+        <>
+          <h2>Get live data</h2>
+          <ul className="needs">
+            <li><Bluetooth size={18} /><span><b>A Bluetooth LE adapter</b><span className="dim">Plugs in under the dash. Tested with the Veepeak OBDCheck BLE+.</span></span></li>
+            <li className={!ios ? `here-${here}` : ''}><Laptop size={18} /><span><b>Chrome or Edge on a computer</b><span className="dim">{!ios ? (canBle ? 'This browser works.' : 'This browser can’t use Bluetooth. Open WrenchRookie in Chrome or Edge.') : 'Windows, Mac or Chromebook.'}</span></span></li>
+            <li className={ios ? `here-${here}` : ''}><Smartphone size={18} /><span><b>Bluefy on iPhone</b><span className="dim">{ios ? (canBle ? 'You’re in Bluefy. You’re set.' : <>Safari can’t use Bluetooth. Get the free <a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noreferrer">Bluefy browser</a>, open this page there and sign in once.</>) : 'Safari can’t use Bluetooth; the free Bluefy browser can.'}</span></span></li>
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const { active } = useVehicles();
   const obd = useObd();
@@ -157,7 +188,7 @@ export default function DashboardPage() {
   const canBle = bluetoothSupported();
 
   if (!active)
-    return <div className="card"><Empty icon={<Bluetooth size={22} />} title="Add a vehicle first"><Link to="/" className="btn primary">Go to Garage</Link></Empty></div>;
+    return <div className="card"><Empty icon={<Bluetooth size={22} />} title="Add your car to start"><Link to="/welcome" className="btn primary">Add your car</Link></Empty></div>;
 
   const tiles = active.tiles?.length ? active.tiles : DEFAULT_TILES;
   const coolantF = live.coolant != null ? cToF(live.coolant) : null;
@@ -199,23 +230,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {!canBle && !connected && (
-        <div className="banner">
-          {isIos() ? <Smartphone size={18} color="var(--info)" /> : <Laptop size={18} color="var(--info)" />}
-          <div className="small">
-            {isIos() ? (
-              <>
-                Safari can’t talk to Bluetooth adapters. For live data on your iPhone, install the free{' '}
-                <a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noreferrer">Bluefy browser</a>, open
-                this page in it and sign in once.
-              </>
-            ) : (
-              'This browser doesn’t support Bluetooth. Open the app in Chrome or Edge on your computer.'
-            )}
-          </div>
-        </div>
-      )}
-      {obd.error && (
+      {!connected && <AdapterHelp canBle={canBle} error={obd.error} />}
+      {connected && obd.error && (
         <div className="banner bad"><AlertTriangle size={18} color="var(--bad)" /><div className="small">{obd.error}</div></div>
       )}
       {vinMsg && <div className="banner"><Fingerprint size={18} color="var(--info)" /><div className="small">{vinMsg}</div></div>}

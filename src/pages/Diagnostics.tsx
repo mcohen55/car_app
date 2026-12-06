@@ -237,9 +237,16 @@ export default function DiagnosticsPage() {
       {importing && active && <CarScannerImportModal vehicle={active} onClose={() => setImporting(false)} />}
 
       {confirmClear && (
-        <Modal title="Clear trouble codes?" onClose={() => setConfirmClear(false)} footer={<><button className="btn ghost" onClick={() => setConfirmClear(false)}>Cancel</button><button className="btn primary" onClick={clear}>Clear codes</button></>}>
-          <p>This turns off the check engine light and erases the codes and freeze-frame data. If the problem is still there, the light will come back.</p>
-          <p className="small dim">It also resets the emissions readiness monitors, so the car will not pass an emissions test until you have driven it for a few days.</p>
+        <Modal title="Clear trouble codes?" onClose={() => setConfirmClear(false)} footer={<><button className="btn ghost" onClick={() => setConfirmClear(false)}>Keep codes</button><button className="btn danger-fill" onClick={clear}><Eraser size={16} />Clear codes</button></>}>
+          <div className="clear-warn">
+            <AlertTriangle size={20} />
+            <p><b>Clearing doesn’t fix anything.</b> If the problem is still there, the light comes back, often within a drive or two.</p>
+          </div>
+          <ul className="clear-list">
+            <li>The check-engine light turns off and these codes are erased from the car: <span className="mono">{result ? [...result.stored, ...result.pending].join(', ') : ''}</span>. WrenchRookie keeps a copy in this car’s scan history.</li>
+            <li>Freeze-frame data is erased.</li>
+            <li>Emissions readiness resets: the car won’t pass an emissions or smog test until it has been driven for a few days.</li>
+          </ul>
         </Modal>
       )}
     </>

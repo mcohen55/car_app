@@ -228,7 +228,7 @@ function Route({ lat, lon, cursor }: { lat: TripSeries; lon: TripSeries; cursor?
     <div ref={ref} className="card route">
       {w > 0 && (
         <svg width={w} height={H} role="img" aria-label="Route of this drive">
-          <path d={d} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={d} fill="none" stroke="var(--steel)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
           <circle cx={px(a.lo)} cy={py(a.la)} r={5} fill="var(--ok)" stroke="var(--bg-elev)" strokeWidth={2} />
           <circle cx={px(z.lo)} cy={py(z.la)} r={5} fill="var(--bad)" stroke="var(--bg-elev)" strokeWidth={2} />
           {near && <circle cx={px(near.lo)} cy={py(near.la)} r={6} fill="var(--text)" stroke="var(--bg-elev)" strokeWidth={2} />}

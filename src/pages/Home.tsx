@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus } from 'lucide-react';
 import { db, type Vehicle } from '../db';
@@ -9,27 +9,18 @@ import { useDueList } from '../state/useDue';
 import { CarArt } from '../components/CarArt';
 import { fmtMiles } from '../components/ui';
 import { VehicleForm } from './Garage';
+import { MileageRuler } from '../components/MileageRuler';
 
 function Specs({ vehicle }: { vehicle: Vehicle }) {
-  const due = useDueList(vehicle);
   const fills = useLiveQuery(() => db.fuel.where('vehicleId').equals(vehicle.id).toArray(), [vehicle.id]);
   const lastScan = useLiveQuery(() => db.scans.where('vehicleId').equals(vehicle.id).reverse().sortBy('date').then((s) => s[0]), [vehicle.id]);
   const mpgs = fills ? fuelEconomy(fills) : [];
   const avg = mpgs.length ? mpgs.reduce((a, b) => a + b.mpg, 0) / mpgs.length : undefined;
-  const next = due?.find((d) => d.state !== 'unknown');
   const codes = lastScan && !lastScan.cleared ? new Set([...lastScan.stored, ...lastScan.pending]).size : undefined;
 
   const rows: [string, React.ReactNode][] = [];
   if (vehicle.odometer) rows.push(['Odometer', `${fmtMiles(vehicle.odometer)} mi`]);
   if (avg) rows.push(['Avg MPG', avg.toFixed(1)]);
-  if (next)
-    rows.push([
-      'Next service',
-      <span className="spec-due">
-        <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}><i className={`status-dot ${next.state}`} /><span className="one-line">{next.item.name}</span></span>
-        {next.milesLeft !== undefined && <span className="dim small">{next.milesLeft <= 0 ? 'Now' : `In ${fmtMiles(next.milesLeft)} mi`}</span>}
-      </span>,
-    ]);
   if (codes !== undefined)
     rows.push(['Codes', <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}><i className={`status-dot ${codes ? 'overdue' : 'ok'}`} />{codes ? `${codes} found` : 'None'}</span>]);
   if (!rows.length) return null;
@@ -49,19 +40,11 @@ export default function HomePage() {
   const { vehicles, active, setActiveId } = useVehicles();
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
+  const due = useDueList(active);
   if (vehicles === undefined) return null;
 
-  if (!active)
-    return (
-      <div className="showroom-empty">
-        <h1>Garage</h1>
-        <button className="add-bay" onClick={() => setAdding(true)}>
-          <Plus size={28} />
-          Add your car
-        </button>
-        {adding && <VehicleForm onClose={() => setAdding(false)} />}
-      </div>
-    );
+  // A brand-new account starts with the three-step setup instead of an empty garage.
+  if (!active) return <Navigate to="/welcome" replace />;
 
   const sub = [active.trim, active.paint].filter(Boolean).join(' · ');
   return (
@@ -76,6 +59,7 @@ export default function HomePage() {
           <CarArt vehicle={active} />
         </button>
       </section>
+      {due && <div className="showroom-ruler"><MileageRuler vehicle={active} due={due} /></div>}
       <aside className="showroom-side">
         <Specs vehicle={active} />
         <button className="btn primary lg" onClick={() => nav('/car')}>Open {active.nickname || active.model}</button>

@@ -189,17 +189,6 @@ function dueText(d: DueStatus) {
   return '';
 }
 
-function Ring({ progress, state }: { progress: number; state: DueStatus['state'] }) {
-  const c = 2 * Math.PI * 30;
-  const color = state === 'overdue' ? 'var(--dot-bad)' : state === 'soon' ? 'var(--dot-warn)' : 'var(--dot-ok)';
-  return (
-    <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true" style={{ flex: 'none' }}>
-      <circle cx="38" cy="38" r="30" fill="none" stroke="var(--bg-elev-2)" strokeWidth="9" />
-      <circle cx="38" cy="38" r="30" fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0.04, progress)))} transform="rotate(-90 38 38)" />
-    </svg>
-  );
-}
-
 function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
   const [modal, setModal] = useState<'odo' | 'fuel' | 'edit' | 'log' | 'import' | null>(null);
   const due = useDueList(vehicle);
@@ -225,11 +214,9 @@ function VehicleOverview({ vehicle }: { vehicle: Vehicle }) {
 
       {hero && (
         <div className="card hero-due">
-          <Ring progress={hero.progress ?? 0.5} state={hero.state} />
           <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-            <span className={`hero-state ${hero.state}`}>{hero.state === 'overdue' ? 'Overdue' : hero.state === 'soon' ? 'Due soon' : 'Next up'}</span>
-            <span className="hero-name">{hero.item.name}</span>
-            <span className="dim">{dueText(hero)}</span>
+            <h2 className="hero-name">{hero.item.name}</h2>
+            <span className={`hero-when ${hero.state}`}><i className={`status-dot ${hero.state}`} />{dueText(hero)}</span>
             <div className="row" style={{ marginTop: 10, gap: 8 }}>
               <button className="btn primary" onClick={() => setModal('log')}>Mark done</button>
               <Link className="btn" to={`/fix/new?item=${hero.item.id}`}>How to</Link>

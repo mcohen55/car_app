@@ -257,15 +257,26 @@ export function GuidesHome() {
             </section>
           )}
           {guideHits.length > 0 && <section className="section"><div className="group-title">Guides</div><div className="group">{guideHits.map(guideRow)}</div></section>}
+          {!guideHits.length && !codes.length && (
+            <section className="section">
+              <div className="group-title">Common first fixes</div>
+              <div className="chip-row wrap">
+                {STARTERS.map((t) => <Link key={t} to={`/fix/new?q=${encodeURIComponent(t)}`} className="chip">{t}</Link>)}
+              </div>
+            </section>
+          )}
           <div className="group">
-            <Link to="/diagnostics" className="group-row"><span style={{ flex: 1 }}>Trouble codes</span><ChevronRight size={16} className="chev" /></Link>
-            <Link to="/manual" className="group-row"><span style={{ flex: 1 }}>Manual</span>{manual && <span className="dim small">{manual.pageCount} pages</span>}<ChevronRight size={16} className="chev" /></Link>
+            <Link to="/diagnostics" className="group-row"><span style={{ flex: 1 }}><span style={{ display: 'block' }}>Trouble codes</span><span className="row-sub">Read the check-engine light{lastScan ? '' : ' with your adapter'}</span></span><ChevronRight size={16} className="chev" /></Link>
+            <Link to="/manual" className="group-row"><span style={{ flex: 1 }}><span style={{ display: 'block' }}>Manual</span><span className="row-sub">{manual ? `${manual.pageCount} pages, searchable` : 'Add your car’s manual to search it'}</span></span><ChevronRight size={16} className="chev" /></Link>
           </div>
         </>
       )}
     </>
   );
 }
+
+/** Problems new owners most often start with; each opens a new guide. */
+const STARTERS = ['Check engine light is on', 'Brakes squeal', 'Battery keeps dying', 'Replace wiper blades', 'Replace cabin air filter'];
 
 // ---------- new guide: confirm, then write ----------
 

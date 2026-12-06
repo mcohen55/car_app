@@ -164,7 +164,7 @@ export function Gauge({
         <path
           d="M20 100 A80 80 0 0 1 180 100"
           fill="none"
-          stroke={hot ? 'var(--bad)' : 'var(--accent)'}
+          stroke={hot ? 'var(--bad)' : 'var(--steel)'}
           strokeWidth="14"
           strokeLinecap="round"
           strokeDasharray={`${C * pct} ${C}`}
