@@ -1,0 +1,732 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T18:32:11.428665+00:00",
+  "title": "Design System: WrenchRookie",
+  "extensions": {
+    "colorMeta": {
+      "accent-orange": {
+        "role": "primary",
+        "displayName": "Rookie Orange",
+        "canonical": "#e8620c",
+        "tonalRamp": [
+          "#240000",
+          "#4f0400",
+          "#7e1d00",
+          "#b13600",
+          "#d76122",
+          "#f39163",
+          "#ffbb97",
+          "#ffddc0"
+        ]
+      },
+      "accent-ink": {
+        "role": "neutral",
+        "displayName": "Accent Ink",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "brand-orange": {
+        "role": "primary",
+        "displayName": "Wordmark Orange",
+        "canonical": "#f26a12",
+        "tonalRamp": [
+          "#240000",
+          "#4f0300",
+          "#7f1c00",
+          "#b23600",
+          "#d7611b",
+          "#f49060",
+          "#ffbb95",
+          "#ffddbf"
+        ]
+      },
+      "logo-navy": {
+        "role": "secondary",
+        "displayName": "Logo Navy",
+        "canonical": "#1b2636",
+        "tonalRamp": [
+          "#070b12",
+          "#202731",
+          "#3c4653",
+          "#5b6779",
+          "#7e8a9c",
+          "#a4afbe",
+          "#c9d2de",
+          "#e8eff9"
+        ]
+      },
+      "navy-raised": {
+        "role": "secondary",
+        "displayName": "Navy Raised",
+        "canonical": "#24344a",
+        "tonalRamp": [
+          "#060b14",
+          "#1e2734",
+          "#394658",
+          "#56677f",
+          "#7a8ba2",
+          "#a1afc3",
+          "#c6d2e2",
+          "#e6effc"
+        ]
+      },
+      "navy-line": {
+        "role": "secondary",
+        "displayName": "Navy Line",
+        "canonical": "#33435a",
+        "tonalRamp": [
+          "#060b14",
+          "#1e2734",
+          "#394658",
+          "#57677f",
+          "#7a8aa2",
+          "#a1afc3",
+          "#c7d2e2",
+          "#e6effc"
+        ]
+      },
+      "cluster-night": {
+        "role": "secondary",
+        "displayName": "Cluster Night",
+        "canonical": "#111a27",
+        "tonalRamp": [
+          "#080b11",
+          "#21272f",
+          "#3d4651",
+          "#5c6776",
+          "#808a99",
+          "#a6afbc",
+          "#cad2dc",
+          "#e9eff8"
+        ]
+      },
+      "cluster-panel": {
+        "role": "secondary",
+        "displayName": "Cluster Panel",
+        "canonical": "#1a2638",
+        "tonalRamp": [
+          "#070b12",
+          "#1f2732",
+          "#3b4655",
+          "#5a677b",
+          "#7d8a9e",
+          "#a3afc0",
+          "#c8d2e0",
+          "#e8effa"
+        ]
+      },
+      "cluster-line": {
+        "role": "secondary",
+        "displayName": "Cluster Line",
+        "canonical": "#2b3a50",
+        "tonalRamp": [
+          "#060b13",
+          "#1e2734",
+          "#3a4657",
+          "#57677e",
+          "#7b8aa1",
+          "#a2afc2",
+          "#c7d2e2",
+          "#e6effc"
+        ]
+      },
+      "cluster-text": {
+        "role": "neutral",
+        "displayName": "Cluster Text",
+        "canonical": "#eef2f6",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252728",
+          "#434548",
+          "#63666a",
+          "#86898d",
+          "#abaeb1",
+          "#cfd1d3",
+          "#edeff0"
+        ]
+      },
+      "cluster-text-dim": {
+        "role": "neutral",
+        "displayName": "Cluster Text Dim",
+        "canonical": "#a9b7c6",
+        "tonalRamp": [
+          "#080c10",
+          "#20272e",
+          "#3d4650",
+          "#5c6774",
+          "#7f8b97",
+          "#a5afba",
+          "#cad2db",
+          "#e9eff6"
+        ]
+      },
+      "cluster-link": {
+        "role": "secondary",
+        "displayName": "Cluster Link",
+        "canonical": "#a9c1e2",
+        "tonalRamp": [
+          "#050b15",
+          "#1c2737",
+          "#36465c",
+          "#536783",
+          "#778ba6",
+          "#9eafc7",
+          "#c4d2e6",
+          "#e4f0ff"
+        ]
+      },
+      "steel": {
+        "role": "secondary",
+        "displayName": "Steel",
+        "canonical": "#6f8fb8",
+        "tonalRamp": [
+          "#030b19",
+          "#17273c",
+          "#304663",
+          "#4b688d",
+          "#6f8bb0",
+          "#98b0cf",
+          "#bfd3ec",
+          "#e0f0ff"
+        ]
+      },
+      "steel-ink": {
+        "role": "secondary",
+        "displayName": "Steel Ink",
+        "canonical": "#3d5f8f",
+        "tonalRamp": [
+          "#020b1b",
+          "#142740",
+          "#2d4669",
+          "#476795",
+          "#6b8bb8",
+          "#95b0d7",
+          "#bcd3f3",
+          "#def0ff"
+        ]
+      },
+      "tassel-gold": {
+        "role": "tertiary",
+        "displayName": "Tassel Gold",
+        "canonical": "#ffc145",
+        "tonalRamp": [
+          "#190600",
+          "#3d1e00",
+          "#643b00",
+          "#8f5a00",
+          "#b27f00",
+          "#d2a657",
+          "#efcc8f",
+          "#ffebba"
+        ]
+      },
+      "grouped-grey": {
+        "role": "neutral",
+        "displayName": "Grouped Grey",
+        "canonical": "#f2f2f7",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#454548",
+          "#66666a",
+          "#89898d",
+          "#adadb1",
+          "#d1d1d3",
+          "#eeeef0"
+        ]
+      },
+      "card-white": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "fill-grey": {
+        "role": "neutral",
+        "displayName": "Fill Grey",
+        "canonical": "#e9ecf1",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252629",
+          "#434548",
+          "#64666a",
+          "#87898d",
+          "#acaeb1",
+          "#cfd1d4",
+          "#edeef1"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e3e3e8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#454548",
+          "#66666a",
+          "#89898d",
+          "#adadb1",
+          "#d1d1d3",
+          "#eeeef0"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Ink Dim",
+        "canonical": "#6e6e73",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#262629",
+          "#454548",
+          "#65656a",
+          "#89898d",
+          "#adadb1",
+          "#d0d0d4",
+          "#eeeef1"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "#8a8a8e",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#454547",
+          "#666669",
+          "#89898c",
+          "#adadb0",
+          "#d1d1d3",
+          "#eeeef0"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "OK Text",
+        "canonical": "#248a3d",
+        "tonalRamp": [
+          "#001200",
+          "#003107",
+          "#00541c",
+          "#197a33",
+          "#4b9e59",
+          "#7fc187",
+          "#ace1b2",
+          "#d2fbd5"
+        ]
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Warning Text",
+        "canonical": "#b25f00",
+        "tonalRamp": [
+          "#1d0200",
+          "#431800",
+          "#6e3200",
+          "#9b4f00",
+          "#bf7435",
+          "#de9e6d",
+          "#f9c59e",
+          "#ffe5c6"
+        ]
+      },
+      "bad": {
+        "role": "status",
+        "displayName": "Problem Text",
+        "canonical": "#d70015",
+        "tonalRamp": [
+          "#290000",
+          "#580000",
+          "#8c0000",
+          "#c3000c",
+          "#ea473f",
+          "#ff8073",
+          "#ffafa2",
+          "#ffd4c9"
+        ]
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Info Text",
+        "canonical": "#0063cc",
+        "tonalRamp": [
+          "#00072c",
+          "#00225b",
+          "#00418e",
+          "#0e62c5",
+          "#4189e8",
+          "#76b0ff",
+          "#a5d4ff",
+          "#cbf1ff"
+        ]
+      },
+      "dot-ok": {
+        "role": "status",
+        "displayName": "OK Dot",
+        "canonical": "#34c759",
+        "tonalRamp": [
+          "#001300",
+          "#003400",
+          "#005800",
+          "#008014",
+          "#21a445",
+          "#6ac678",
+          "#9ee5a7",
+          "#c7ffcd"
+        ]
+      },
+      "dot-warn": {
+        "role": "status",
+        "displayName": "Soon Dot",
+        "canonical": "#ffcc00",
+        "tonalRamp": [
+          "#180700",
+          "#3b2000",
+          "#613e00",
+          "#8a5d00",
+          "#ae8200",
+          "#cdaa40",
+          "#ebcf81",
+          "#ffedb1"
+        ]
+      },
+      "dot-bad": {
+        "role": "status",
+        "displayName": "Overdue Dot",
+        "canonical": "#ff3b30",
+        "tonalRamp": [
+          "#2a0000",
+          "#590000",
+          "#8d0000",
+          "#c50000",
+          "#ec4437",
+          "#ff7e6e",
+          "#ffae9e",
+          "#ffd4c6"
+        ]
+      },
+      "dot-info": {
+        "role": "status",
+        "displayName": "Info Dot",
+        "canonical": "#007aff",
+        "tonalRamp": [
+          "#000333",
+          "#001e66",
+          "#003d9d",
+          "#005dd8",
+          "#2e85fb",
+          "#6aaeff",
+          "#9cd3ff",
+          "#c5f1ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Showroom car name; landing and sign-in headlines at the same weight."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles (h1)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section, group and modal titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All readable text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field, stat and ruler labels."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Stat, tile and gauge values; tabular."
+      },
+      "reading-night": {
+        "displayName": "Night Reading",
+        "purpose": "Light numerals on navy dials; drive mode uses weight 400."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Trouble-code chips and keyboard hints."
+      }
+    },
+    "shadows": [
+      {
+        "name": "modal-lift",
+        "value": "0 30px 80px rgba(0, 0, 0, 0.25)",
+        "purpose": "Dialogs over the dimmed backdrop."
+      },
+      {
+        "name": "drive-alert",
+        "value": "0 6px 20px rgb(0 0 0 / 0.25)",
+        "purpose": "Warnings pinned above live gauges."
+      },
+      {
+        "name": "logo-tile",
+        "value": "0 2px 6px rgba(0, 0, 0, 0.25)",
+        "purpose": "The brand mark only."
+      },
+      {
+        "name": "car-on-navy",
+        "value": "drop-shadow(0 24px 30px rgba(0, 0, 0, 0.45))",
+        "purpose": "Illustrated car on the sign-in panel (filter)."
+      },
+      {
+        "name": "lit-lamp",
+        "value": "0 0 0 2px currentColor, 0 0 24px -2px currentColor",
+        "purpose": "Landing tell-tale lamps glowing on navy."
+      },
+      {
+        "name": "selected-ring",
+        "value": "inset 0 0 0 2px var(--navy)",
+        "purpose": "Selection on onboarding fields, goals and price options."
+      },
+      {
+        "name": "input-focus",
+        "value": "0 0 0 2px color-mix(in srgb, var(--link) 45%, transparent)",
+        "purpose": "Text field focus halo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entrances: onboarding car card (0.35s), answer card, sheet rise (0.35s), switch thumb."
+      },
+      {
+        "name": "state",
+        "value": "0.15s ease",
+        "purpose": "Background, border and ring changes."
+      },
+      {
+        "name": "press",
+        "value": "transform 0.05s ease",
+        "purpose": "Button press nudge of 1px."
+      },
+      {
+        "name": "dial-sweep",
+        "value": "1400ms: 45% rise to full scale, then cubic ease-out to the reading",
+        "purpose": "Landing dials at key-on; skipped under prefers-reduced-motion."
+      },
+      {
+        "name": "gauge-fill",
+        "value": "stroke-dasharray 0.35s ease",
+        "purpose": "Live gauge arc updates."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-narrow",
+        "value": "480px"
+      },
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "tablet",
+        "value": "820px"
+      },
+      {
+        "name": "landing-stack",
+        "value": "980px"
+      }
+    ],
+    "themes": {
+      "drive-mode": {
+        "scope": ".drive-mode (/dashboard)",
+        "--bg": "#111a27",
+        "--bg-elev": "#1a2638",
+        "--bg-elev-2": "#24344a",
+        "--line": "#2b3a50",
+        "--text": "#eef2f6",
+        "--text-dim": "#a9b7c6",
+        "--text-faint": "#8193aa",
+        "--link": "#a9c1e2",
+        "--navy": "#eef2f6"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one orange action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; height:40px; padding:0 16px; border:0; border-radius:12px; background:var(--accent, #e8620c); color:#fff; font:600 16px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor:pointer; transition: transform .05s ease, filter .15s ease; } .ds-btn-primary:hover { filter:brightness(1.06); } .ds-btn-primary:active { transform:translateY(1px); } .ds-btn-primary:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:2px; }"
+    },
+    {
+      "name": "Large Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-large",
+      "description": "Step action in onboarding, sign-in and sheets; full width.",
+      "html": "<button class=\"ds-btn-lg\">Start free with your car</button>",
+      "css": ".ds-btn-lg { display:inline-flex; align-items:center; justify-content:center; height:52px; padding:0 22px; border:0; border-radius:14px; background:var(--accent, #e8620c); color:#fff; font:600 17px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor:pointer; } .ds-btn-lg:hover { filter:brightness(1.06); } .ds-btn-lg:active { transform:translateY(1px); } .ds-btn-lg:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action: fill grey with steel-ink text.",
+      "html": "<button class=\"ds-btn-secondary\">Update odometer</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; height:40px; padding:0 16px; border:0; border-radius:12px; background:var(--bg-elev-2, #e9ecf1); color:var(--link, #3d5f8f); font:600 16px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor:pointer; } .ds-btn-secondary:hover { filter:brightness(.97); } .ds-btn-secondary:active { transform:translateY(1px); } .ds-btn-secondary:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Cancel and quiet actions, paired with one primary.",
+      "html": "<button class=\"ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; height:40px; padding:0 16px; border:0; border-radius:12px; background:transparent; color:var(--link, #3d5f8f); font:600 16px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor:pointer; } .ds-btn-ghost:hover { background:var(--bg-elev-2, #e9ecf1); } .ds-btn-ghost:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Borderless fill-grey field with a steel-ink focus halo and orange caret.",
+      "html": "<label class=\"ds-field\"><span>Odometer</span><input class=\"ds-input\" placeholder=\"84,210\"></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; font-family:Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; } .ds-field span { font-size:13px; font-weight:500; color:var(--text-dim, #6e6e73); } .ds-input { height:44px; padding:0 12px; border:0; border-radius:12px; background:var(--bg-elev-2, #e9ecf1); font:17px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color:var(--text, #000); outline:none; caret-color:var(--accent, #e8620c); } .ds-input:focus { box-shadow:0 0 0 2px color-mix(in srgb, var(--link, #3d5f8f) 45%, transparent); }"
+    },
+    {
+      "name": "Grouped List",
+      "kind": "card",
+      "refersTo": "group-row",
+      "description": "White 18px group of hairline rows with status dots, values and chevrons.",
+      "html": "<div class=\"ds-group\"><a class=\"ds-row\" href=\"#\"><i class=\"ds-dot ok\"></i>Engine oil &amp; filter<span class=\"ds-val\">in 1,210 mi</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#c4c4c7\" stroke-width=\"2\"><path d=\"m9 18 6-6-6-6\"/></svg></a><a class=\"ds-row\" href=\"#\"><i class=\"ds-dot overdue\"></i>Cabin air filter<span class=\"ds-val\">Overdue</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#c4c4c7\" stroke-width=\"2\"><path d=\"m9 18 6-6-6-6\"/></svg></a></div>",
+      "css": ".ds-group { background:var(--bg-elev, #fff); border-radius:18px; overflow:hidden; font:16px/1.45 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; } .ds-row { display:flex; align-items:center; gap:12px; min-height:48px; padding:10px 16px; border-top:.5px solid var(--line, #e3e3e8); color:inherit; text-decoration:none; } .ds-row:first-child { border-top:0; } .ds-row:hover { background:#f7f7f9; } .ds-row:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:-2px; } .ds-val { margin-left:auto; font-weight:600; } .ds-dot { width:10px; height:10px; border-radius:50%; flex:none; } .ds-dot.ok { background:#34c759; } .ds-dot.overdue { background:#ff3b30; }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Tinted status with a dot and a word.",
+      "html": "<span class=\"ds-pill warn\"><i></i>Due soon</span> <span class=\"ds-pill ok\"><i></i>OK</span>",
+      "css": ".ds-pill { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 9px; border-radius:99px; font:650 12px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; } .ds-pill i { width:8px; height:8px; border-radius:50%; background:currentColor; } .ds-pill.warn { color:#b25f00; background:color-mix(in srgb, #b25f00 14%, transparent); } .ds-pill.ok { color:#248a3d; background:color-mix(in srgb, #248a3d 13%, transparent); }"
+    },
+    {
+      "name": "What's Next Ruler",
+      "kind": "custom",
+      "refersTo": "ruler-mark",
+      "description": "Signature: upcoming service as numbered marks along the miles ahead, named in full below.",
+      "html": "<a class=\"ds-ruler\" href=\"#\"><div class=\"ds-rh\"><b>What’s next</b><span>From your service history</span></div><div class=\"ds-track\"><div class=\"ds-line\"></div><i class=\"ds-tick\" style=\"left:50%\"></i><i class=\"ds-now\"></i><span class=\"ds-mark soon\" style=\"left:12%\">1</span><span class=\"ds-mark\" style=\"left:68%\">2</span><span class=\"ds-end\" style=\"left:-2px\">Now · 84,210</span><span class=\"ds-end\" style=\"right:0\">+10,000 mi</span></div><ol class=\"ds-list\"><li><span class=\"ds-mark soon\">1</span><b>Engine oil &amp; filter</b><span>in 1,210 mi</span></li><li><span class=\"ds-mark\">2</span><b>Spark plugs</b><span>in 6,790 mi</span></li></ol></a>",
+      "css": ".ds-ruler { display:block; background:var(--bg-elev, #fff); border-radius:18px; padding:14px 16px 10px; color:inherit; text-decoration:none; font:16px/1.45 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; } .ds-ruler:hover { background:#fbfbfd; } .ds-ruler:focus-visible { outline:2px solid var(--link, #3d5f8f); outline-offset:2px; } .ds-rh { display:flex; justify-content:space-between; align-items:baseline; } .ds-rh b { font-weight:650; } .ds-rh span { font-size:13px; color:#8a8a8e; } .ds-track { position:relative; height:56px; margin:8px 12px 0; } .ds-line { position:absolute; left:0; right:0; top:18px; height:2px; background:#dfe4ea; } .ds-tick { position:absolute; top:14px; width:1px; height:10px; background:#c5ccd6; } .ds-now { position:absolute; left:-2px; top:6px; width:4px; height:26px; border-radius:2px; background:var(--navy, #1b2636); } .ds-mark { width:22px; height:22px; border-radius:50%; background:var(--steel, #6f8fb8); color:#fff; font-size:12px; font-weight:700; display:inline-grid; place-items:center; font-variant-numeric:tabular-nums; flex:none; } .ds-mark.soon { background:var(--accent, #e8620c); } .ds-track .ds-mark { position:absolute; top:8px; transform:translateX(-50%); box-shadow:0 0 0 3px #fff; } .ds-end { position:absolute; bottom:0; font-size:12px; color:#8a8a8e; } .ds-list { list-style:none; margin:6px 0 0; padding:0; } .ds-list li { display:flex; align-items:center; gap:12px; padding:9px 0; border-top:.5px solid var(--line, #e3e3e8); } .ds-list li:first-child { border-top:0; } .ds-list b { flex:1; font-weight:600; } .ds-list li > span:last-child { font-size:15px; color:#6e6e73; font-variant-numeric:tabular-nums; }"
+    },
+    {
+      "name": "Cluster Dial",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Night-cluster sweep dial: 270-degree arc, light tabular numeral, steel or gold.",
+      "html": "<div class=\"ds-dial\"><svg viewBox=\"0 0 360 360\"><circle cx=\"180\" cy=\"180\" r=\"150\" fill=\"none\" stroke=\"#26354b\" stroke-width=\"14\" stroke-dasharray=\"706.86 942.48\" transform=\"rotate(135 180 180)\" stroke-linecap=\"round\"/><circle cx=\"180\" cy=\"180\" r=\"150\" fill=\"none\" stroke=\"#ffc145\" stroke-width=\"14\" stroke-dasharray=\"532.4 942.48\" transform=\"rotate(135 180 180)\" stroke-linecap=\"round\"/></svg><div class=\"ds-read\"><span class=\"ds-n\">196°</span><span class=\"ds-u\">°F</span><span class=\"ds-l\">Coolant · normal</span></div></div>",
+      "css": ".ds-dial { position:relative; width:220px; aspect-ratio:1; background:#111a27; border-radius:24px; font-family:Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; } .ds-dial svg { position:absolute; inset:0; width:100%; height:100%; } .ds-read { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; } .ds-n { font-size:52px; font-weight:300; letter-spacing:-.03em; color:#fff; line-height:1; font-variant-numeric:tabular-nums; } .ds-u { font-size:13px; color:#8fa3bd; letter-spacing:.06em; margin-top:6px; } .ds-l { position:absolute; left:0; right:0; bottom:4%; text-align:center; font-size:13px; font-weight:600; color:#6f8fb8; }"
+    },
+    {
+      "name": "Plan Badge",
+      "kind": "chip",
+      "refersTo": "plan-badge",
+      "description": "Gold marks a plan; navy text on gold.",
+      "html": "<span class=\"ds-badge\">Best for DIY</span>",
+      "css": ".ds-badge { display:inline-block; font:800 11px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; letter-spacing:.03em; color:var(--navy, #1b2636); background:var(--gold, #ffc145); border-radius:6px; padding:3px 7px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Daylight Garage, the Night Cluster",
+    "overview": "WrenchRookie lives in two lights. At home it is a daylight garage: an Apple-clean grouped-grey ground, white rounded groups with hairline rows, a big illustrated car on a soft spotlight, and status as small coloured dots beside plain words. In the car, and on the signed-out pages that sell the car's own voice, it turns to the logo's navy and becomes an instrument cluster: light numerals, steel and gold sweep dials, lamps that glow. Both lights share one type family, one orange action and the logo's steel blue, so a driver moving from the driveway to the driver's seat never meets a different product.\n\nDensity is calm and glanceable: large numerals, 44 px and taller targets, one main action per screen. Depth comes from tone (grey ground, white groups, navy panels), not from shadows. The orange is rare on purpose; it is the \"Rookie\" in the wordmark and the one thing a screen wants you to press.",
+    "keyCharacteristics": [
+      "Grouped-grey ground (#f2f2f7) with borderless white groups and 0.5 px hairline rows.",
+      "One orange action per screen; links and secondary buttons in darkened steel.",
+      "Navy surfaces for the in-car dashboard (`.drive-mode`), the sign-in brand panel, the Pro plan and the landing page.",
+      "Status as small dots or numbered marks, always beside words.",
+      "Inter throughout, tight negative tracking on headings, tabular numerals on every reading.",
+      "Flat by default; shadows only for things floating over the page."
+    ],
+    "rules": [
+      {
+        "name": "The One Orange Rule",
+        "body": "Each screen, or each viewport on the long landing page, carries at most one orange button. Everything else is steel-ink secondary or ghost. Modal footers pair a ghost Cancel with one orange confirm.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Is Earned Rule",
+        "body": "On light surfaces gold marks a plan and nothing else. On navy it may play the tassel: a dial, a lamp, a word of emphasis, an icon. It is never a button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dot Plus Word Rule",
+        "body": "A status colour never stands alone: every dot, pill, lamp and ruler mark sits beside its words (\"Due soon\", \"Battery 14.2 V\", \"in 1,210 mi\").",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Reading Rule",
+        "body": "Every number a driver compares (miles, RPM, temperatures, prices, ruler marks) uses tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Night Numeral Rule",
+        "body": "On navy, readings get lighter, not bolder.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Cards, groups and tiles never carry a shadow. If something needs to stand out at rest, change its tone.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one orange button per screen (or per landing viewport) and make everything else steel-ink secondary or ghost.",
+      "**Do** put content in white 18px groups on the grouped-grey ground, split rows with 0.5px hairlines, and keep rows at least 48px tall.",
+      "**Do** pair every status colour with words, and use the bright system colours only as dots, marks and lamps.",
+      "**Do** use tabular numerals for readings, and light (300 to 400) numerals on navy.",
+      "**Do** switch to the navy night palette by redefining the neutral variables (`.drive-mode`), not by restyling components one by one.",
+      "**Do** show upcoming service on the What's next ruler: numbered marks on the track, full names in the list below.",
+      "**Do** respect reduced motion: the dial sweep, card entrance and sheet rise all turn off."
+    ],
+    "donts": [
+      "**Don't** use gold as a button or for anything on light surfaces except plan badges and search highlights.",
+      "**Don't** set small text in plain steel (#6f8fb8) on white; use steel ink.",
+      "**Don't** add shadows or borders to resting cards, groups or tiles.",
+      "**Don't** use the wordmark orange outside the wordmark.",
+      "**Don't** add a small uppercase label above headings; the only uppercase in the system is table headers.",
+      "**Don't** truncate a job name on the ruler track; number it and name it in full below."
+    ]
+  }
+}
