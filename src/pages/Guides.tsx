@@ -3,9 +3,9 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleDollarSign, Clock, ExternalLink, Hammer,
-  Info, Lightbulb, Loader2, Package, PlayCircle, RefreshCw, Search, ShieldAlert, Sparkles, Store, Trash2, Wrench,
+  Info, Lightbulb, Loader2, Stethoscope, Package, PlayCircle, RefreshCw, Search, ShieldAlert, Sparkles, Store, Trash2, Wrench,
 } from 'lucide-react';
-import { db, type SavedGuide, type Vehicle } from '../db';
+import { db, type SavedDiagnosis, type SavedGuide, type Vehicle } from '../db';
 import { useVehicles, vehicleTitle } from '../state/vehicle';
 import { useDueList } from '../state/useDue';
 import { Empty, Modal, fmtDate } from '../components/ui';
@@ -17,7 +17,9 @@ import { pageImageUrl, preparePageImages, youtubeId } from '../lib/pageImages';
 import { manualForVehicle, searchManual, type SearchHit } from '../lib/manual';
 import { DTC_LIBRARY } from '../data/dtcCodes';
 import type { Manual } from '../db';
+import { LIKELIHOOD } from '../lib/diagnose';
 import './guides.css';
+import './diagnose.css';
 
 async function manualUids(ex: Excerpt[]): Promise<Record<number, string>> {
   const out: Record<number, string> = {};
@@ -148,6 +150,7 @@ export function GuidesHome() {
   const lastScan = useLiveQuery(async () => (active ? (await db.scans.where('vehicleId').equals(active.id).reverse().sortBy('date'))[0] : undefined), [active?.id]);
   const guides = useLiveQuery(() => (active ? db.guides.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
   const manual = useLiveQuery(() => manualForVehicle(active), [active?.id, active?.manualId]);
+  const checks = useLiveQuery(() => (active ? db.diagnoses.where('vehicleId').equals(active.id).reverse().sortBy('createdAt') : []), [active?.id]);
   const [pages, setPages] = useState<SearchHit[]>([]);
 
   const query = q.trim();
@@ -169,6 +172,17 @@ export function GuidesHome() {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const guideHits = query ? (guides ?? []).filter((g) => words.every((w) => `${g.guide.title} ${g.topic.code ?? ''} ${g.topic.text}`.toLowerCase().includes(w))) : guides ?? [];
   const codeHits = codeMatches(query);
+  const checkHits = (checks ?? []).filter((c) => !query || words.every((w) => `${c.diagnosis.title} ${c.symptom}`.toLowerCase().includes(w)));
+  const checkRow = (c: SavedDiagnosis) => (
+    <Link key={c.id} to={`/fix/symptom/${c.id}`} className="group-row">
+      <Stethoscope size={17} className="faint" style={{ flex: 'none' }} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block' }}>{c.diagnosis.title}</span>
+        <span className="row-sub one-line">{c.diagnosis.causes[0] ? `${LIKELIHOOD[c.diagnosis.causes[0].likelihood].label}: ${c.diagnosis.causes[0].name}` : c.symptom}</span>
+      </span>
+      <ChevronRight size={16} className="chev" />
+    </Link>
+  );
   const go = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (query) nav(`/fix/new?q=${encodeURIComponent(query)}`);
@@ -228,10 +242,22 @@ export function GuidesHome() {
               </div>
             </section>
           )}
-          <button className="btn lg new-guide" onClick={() => go()}><Sparkles size={18} />New guide for “{query}”</button>
+          {checkHits.length > 0 && <section className="section"><div className="group-title">Symptom checks</div><div className="group">{checkHits.slice(0, 5).map(checkRow)}</div></section>}
+          <div className="row wrap" style={{ gap: 10 }}>
+            <button className="btn lg new-guide" onClick={() => go()}><Sparkles size={18} />New guide for “{query}”</button>
+            <Link className="btn lg ghost" to={`/fix/symptom?q=${encodeURIComponent(query)}`}><Stethoscope size={18} />Not sure what’s wrong? Find likely causes</Link>
+          </div>
         </>
       ) : (
         <>
+          <Link to="/fix/symptom" className="card dx-entry">
+            <span className="dx-entry-icon"><Stethoscope size={22} /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b>Hear a noise or feel something off?</b>
+              <span className="small dim">Describe it, answer a few quick questions, and see the likely causes for your {active.model}, most likely first.</span>
+            </span>
+            <ChevronRight size={18} className="chev" />
+          </Link>
           {(codes.length > 0 || dueSoon.length > 0) && (
             <section className="section">
               <div className="group-title">{codes.length ? 'Check engine' : 'Due soon'}</div>
@@ -256,6 +282,7 @@ export function GuidesHome() {
               </div>
             </section>
           )}
+          {checkHits.length > 0 && <section className="section"><div className="group-title">Symptom checks</div><div className="group">{checkHits.slice(0, 5).map(checkRow)}</div></section>}
           {guideHits.length > 0 && <section className="section"><div className="group-title">Guides</div><div className="group">{guideHits.map(guideRow)}</div></section>}
           {!guideHits.length && !codes.length && (
             <section className="section">
