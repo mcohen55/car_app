@@ -7,6 +7,10 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 2.4.0 (December 8, 2026)
+
+- **Symptom check**: hear a rattle, feel a shake or smell something odd? Describe it on the Fix screen, tap through a few quick questions, and see the likely causes for your exact car, most likely first, with a check you can do yourself, the DIY difficulty, the cost and a link to the repair guide. It syncs to all your devices.
+
 ## 2.3.0 (December 8, 2026)
 
 - **Mileage updates itself**: each time you connect the adapter, WrenchRookie asks the car for its odometer and updates the mileage (on cars that share it, such as many Fords and most 2019+ cars). Cars that don't share it get the distance of each drive added, now saved every mile so it's right even if you close the app mid-drive.
