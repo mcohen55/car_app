@@ -301,3 +301,14 @@ export async function bumpOdometer(vehicleId: number, miles: number) {
     await db.vehicles.update(vehicleId, { odometer: Math.round(miles), odometerUpdatedAt: new Date().toISOString() });
   }
 }
+
+/**
+ * Set the odometer from the car's own reading. The car is the truth, so this may also lower a mileage that was
+ * typed in too high (readOdometer has already checked the reading is close to what the app had).
+ */
+export async function setOdometerFromCar(vehicleId: number, miles: number) {
+  const v = await db.vehicles.get(vehicleId);
+  if (v && Math.round(miles) !== v.odometer) {
+    await db.vehicles.update(vehicleId, { odometer: Math.round(miles), odometerUpdatedAt: new Date().toISOString() });
+  }
+}

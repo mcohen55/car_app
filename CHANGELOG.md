@@ -9,6 +9,10 @@ _Changes on the test site that aren't in the real app yet. Add a line here in ev
 
 - **Symptom check**: hear a rattle, feel a shake or smell something odd? Describe it on the Fix screen, tap through a few quick questions, and see the likely causes for your exact car, most likely first, with a check you can do yourself, the DIY difficulty, the cost and a link to the repair guide. It syncs to all your devices.
 
+## 2.3.0 (December 8, 2026)
+
+- **Mileage updates itself**: each time you connect the adapter, WrenchRookie asks the car for its odometer and updates the mileage (on cars that share it, such as many Fords and most 2019+ cars). Cars that don't share it get the distance of each drive added, now saved every mile so it's right even if you close the app mid-drive.
+
 ## 2.2.0 (December 6, 2026)
 
 - **A cleaner look**: orange now marks only the main button on each screen; links and secondary buttons use the logo's steel blue.
