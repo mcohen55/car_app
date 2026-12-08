@@ -194,6 +194,7 @@ export default function DashboardPage() {
   const coolantF = live.coolant != null ? cToF(live.coolant) : null;
   const speedMph = live.speed != null ? kmhToMph(live.speed) : null;
   const est = trip ? trip.startOdometer + trip.miles : active.odometer;
+  const fromCar = connected && obd.odometer && obd.odometer.source !== 'estimate';
 
   const readVin = async () => {
     const vin = await obd.readVin().catch(() => null);
@@ -269,8 +270,15 @@ export default function DashboardPage() {
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Distance</span><span className="stat-value">{trip ? trip.miles.toFixed(2) : '—'}<small>mi</small></span></div>
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Average</span><span className="stat-value">{trip && trip.gallons > 0.001 ? (trip.miles / trip.gallons).toFixed(1) : '—'}<small>mpg</small></span></div>
           <div className="stack" style={{ gap: 2 }}><span className="stat-label">Time</span><span className="stat-value">{trip ? <Duration since={trip.startedAt} /> : '—'}</span></div>
-          <div className="stack" style={{ gap: 2 }}><span className="stat-label">Est. odometer</span><span className="stat-value">{fmtMiles(est)}<small>mi</small></span></div>
+          <div className="stack" style={{ gap: 2 }}><span className="stat-label">{fromCar ? 'Odometer' : 'Est. odometer'}</span><span className="stat-value">{fmtMiles(est)}<small>mi</small></span>{connected && obd.odometer && <span className={`small ${fromCar ? '' : 'faint'}`} style={{ color: fromCar ? 'var(--ok)' : undefined }}>{fromCar ? 'Read from the car' : 'Counted from drives'}</span>}</div>
         </div>
+        {connected && obd.odometer && !obd.isDemo && (
+          <p className="small faint" style={{ margin: '12px 0 0' }}>
+            {fromCar
+              ? `Your ${active.make} reported ${fmtMiles(obd.odometer.start)} mi when you connected, so its mileage is up to date. It keeps counting as you drive.`
+              : `Your ${active.make} doesn’t share its odometer over the adapter, so WrenchRookie adds the distance of each drive to the mileage you entered. Correct it on the car page any time.`}
+          </p>
+        )}
         {trip && !obd.isDemo && <p className="small faint" style={{ margin: '12px 0 0' }}>Every sensor is saved with this drive when you disconnect. Find it under your car's Drives.{obd.gps === 'denied' ? ' Location is off, so the route isn’t saved.' : ''}</p>}
 
       </div>

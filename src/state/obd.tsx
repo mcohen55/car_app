@@ -8,7 +8,8 @@ import { readFreezeFrame, type FreezeFrame } from '../lib/obd/freeze';
 import { readMisfires, type CylinderMisfire } from '../lib/obd/mode06';
 import { AlertWatcher, DEFAULT_ALERTS, beep, crossedLimits, type ActiveAlert, type AlertSettings } from '../lib/obd/alerts';
 import { logPoint, recordingFromLog, type RawLog } from '../lib/obd/record';
-import { bumpOdometer, db, today } from '../db';
+import { readOdometer } from '../lib/obd/odometer';
+import { bumpOdometer, db, setOdometerFromCar, today } from '../db';
 
 export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'error';
 /** Latest reading per sensor key (see PID_BY_KEY), in the car's own units. */
@@ -22,6 +23,13 @@ export interface TripState {
   startOdometer: number;
 }
 
+/** The car's mileage on this drive: read from the car on connect, or the app's own count plus distance driven. */
+export interface OdometerInfo {
+  /** Mileage when the drive started. */
+  start: number;
+  source: 'standard' | 'ford' | 'estimate';
+}
+
 interface ObdApi {
   status: ConnStatus;
   error?: string;
@@ -31,6 +39,7 @@ interface ObdApi {
   live: Live;
   instantMpg: number | null;
   trip?: TripState;
+  odometer?: OdometerInfo;
   connect: (kind: 'ble' | 'demo', vehicleId: number) => Promise<void>;
   disconnect: () => Promise<void>;
   /** Sensors this car answers, in the order to list them. */
@@ -76,6 +85,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   const [live, setLive] = useState<Live>({});
   const [trip, setTrip] = useState<TripState>();
+  const [odometer, setOdometer] = useState<OdometerInfo>();
   const [vehicleId, setVehicleId] = useState<number>();
   const [isDemo, setIsDemo] = useState(false);
   const [deviceName, setDeviceName] = useState<string>();
@@ -88,6 +98,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const inLoop = useRef(false); // a polling round is mid-way (it may have pointed requests at one computer)
   const tripRef = useRef<TripState | undefined>(undefined);
   const demoRef = useRef(false);
+  const vehicleRef = useRef<number | undefined>(undefined);
   const logRef = useRef<RawLog>(new Map());
   const seen = useRef<Set<string>>(new Set());
   const [sensors, setSensors] = useState<PidDef[]>([]);
@@ -189,6 +200,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     let extraIdx = 0;
     let lastTick = performance.now();
     let runningSince: number | undefined;
+    let savedMiles = 0;
     const watcher = new AlertWatcher();
     const sup = (d: PidDef) => supported.current.has(d.pid);
     const fast = FAST.map((k) => PIDS[k]).filter(sup);
@@ -239,6 +251,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
           if (m != null) logPoint(logRef.current, 'mpg', (Date.now() - t.startedAt) / 1000, Math.round(Math.min(m, 99) * 10) / 10);
         }
         setTrip({ ...t });
+        // Keep the car's mileage current every mile, so it's right even if the page is closed without disconnecting.
+        if (!demoRef.current && vehicleRef.current && t.miles - savedMiles >= 1) {
+          savedMiles = t.miles;
+          void bumpOdometer(vehicleRef.current, t.startOdometer + t.miles);
+        }
       }
       // Warnings
       const running = (latest.rpm ?? 0) > 500;
@@ -280,6 +297,8 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         /* no sound */
       }
       setVehicleId(vid);
+      vehicleRef.current = vid;
+      setOdometer(undefined);
       setIsDemo(kind === 'demo');
       demoRef.current = kind === 'demo';
       try {
@@ -326,7 +345,19 @@ export function ObdProvider({ children }: { children: ReactNode }) {
             }
           }
         }
-        tripRef.current = { startedAt: Date.now(), miles: 0, gallons: 0, maxRpm: 0, startOdometer: v?.odometer ?? 0 };
+        // The car's own odometer, where it will say. Demo drives show a reading but never save it.
+        let start = v?.odometer ?? 0;
+        let source: OdometerInfo['source'] = 'estimate';
+        if (v) {
+          const read = await readOdometer(t, v.make, v.odometer, /[6-9]$/.test(proto));
+          if (read) {
+            start = read.miles;
+            source = read.source;
+            if (kind !== 'demo') await setOdometerFromCar(vid, read.miles);
+          }
+        }
+        setOdometer({ start, source });
+        tripRef.current = { startedAt: Date.now(), miles: 0, gallons: 0, maxRpm: 0, startOdometer: start };
         setTrip({ ...tripRef.current });
         setStatus('connected');
         polling.current = true;
@@ -399,6 +430,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         live,
         instantMpg: mpg,
         trip,
+        odometer,
         sensors,
         alerts,
         gps,
