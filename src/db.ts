@@ -141,6 +141,17 @@ export interface ManualPage extends Synced {
   text: string;
 }
 
+/** A symptom check: what the owner noticed, their answers, and the ranked likely causes. */
+export interface SavedDiagnosis extends Synced {
+  id: number;
+  vehicleId: number;
+  symptom: string;
+  answers: { question: string; answer: string }[];
+  diagnosis: import('./lib/diagnose').Diagnosis;
+  usage?: import('./lib/diagnose').DiagnoseUsage;
+  createdAt: string;
+}
+
 export interface SavedGuide extends Synced {
   id: number;
   vehicleId: number;
@@ -167,6 +178,7 @@ export const db = new Dexie('garage') as Dexie & {
   manuals: EntityTable<Manual, 'id'>;
   manualPages: EntityTable<ManualPage, 'id'>;
   guides: EntityTable<SavedGuide, 'id'>;
+  diagnoses: EntityTable<SavedDiagnosis, 'id'>;
   tombstones: EntityTable<Tombstone, 'key'>;
   meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
@@ -179,7 +191,7 @@ export interface Tombstone {
   at: string;
 }
 
-export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages', 'guides'] as const;
+export const SYNC_KINDS = ['vehicles', 'manuals', 'services', 'fuel', 'trips', 'scans', 'manualPages', 'guides', 'diagnoses'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
 /** A stable id from a row's natural key, so the same car or record added on two devices before sync merges into one. */
@@ -212,6 +224,8 @@ export function naturalKey(kind: SyncKind, row: Record<string, unknown>, parentU
       return `${parentUid}|${row.page}`;
     case 'guides':
       return `${parentUid}|${row.topicKey}`;
+    case 'diagnoses':
+      return `${parentUid}|${row.createdAt}`;
   }
 }
 
@@ -276,6 +290,7 @@ db.version(2)
   });
 
 db.version(3).stores({ guides: '++id, vehicleId, topicKey, createdAt, uid, dirty' });
+db.version(4).stores({ diagnoses: '++id, vehicleId, createdAt, uid, dirty' });
 
 export const today = () => new Date().toISOString().slice(0, 10);
 

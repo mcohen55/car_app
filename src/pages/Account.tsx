@@ -18,7 +18,7 @@ export function syncLabel(s: ReturnType<typeof useSyncStatus>) {
 /** Everything this account holds on this device, as one file (manual page pictures left out: they're the original PDF's pages). */
 async function downloadData() {
   const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), app: 'WrenchRookie' };
-  for (const t of ['vehicles', 'services', 'fuel', 'trips', 'scans', 'guides', 'manuals'] as const) {
+  for (const t of ['vehicles', 'services', 'fuel', 'trips', 'scans', 'guides', 'diagnoses', 'manuals'] as const) {
     out[t] = (await db.table(t).toArray()).map((r: Record<string, unknown>) => {
       const { dirty: _d, ...rest } = r;
       return rest;
@@ -74,7 +74,7 @@ export default function AccountPage() {
       <Section title="Your data" foot="WrenchRookie doesn’t sell or share your data, and shows no ads.">
         <button className="group-row" onClick={() => void downloadData()}>
           <Download size={18} className="row-icon" />
-          <span style={{ flex: 1 }}><span style={{ display: 'block' }}>Download my data</span><span className="row-sub">Cars, service, drives, codes and guides as one file</span></span>
+          <span style={{ flex: 1 }}><span style={{ display: 'block' }}>Download my data</span><span className="row-sub">Cars, service, drives, codes, guides and symptom checks as one file</span></span>
         </button>
       </Section>
 

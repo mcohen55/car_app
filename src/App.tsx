@@ -23,6 +23,7 @@ import MaintenancePage from './pages/Maintenance';
 import DiagnosticsPage from './pages/Diagnostics';
 import ManualPage from './pages/Manual';
 import { GuideStart, GuideView, GuidesHome } from './pages/Guides';
+import { DiagnosisView, SymptomStart } from './pages/Diagnose';
 import { DriveView, DrivesPage } from './pages/Drives';
 
 /** Three tabs. Each owns the pages under it, so the right tab stays lit. */
@@ -157,6 +158,8 @@ function Shell() {
             <Route path="/manual" element={<ManualPage />} />
             <Route path="/fix" element={<GuidesHome />} />
             <Route path="/fix/new" element={<GuideStart />} />
+            <Route path="/fix/symptom" element={<SymptomStart />} />
+            <Route path="/fix/symptom/:id" element={<DiagnosisView />} />
             <Route path="/fix/:id" element={<GuideView />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/preview/*" element={<Suspense fallback={null}><PreviewRoutes /></Suspense>} />
