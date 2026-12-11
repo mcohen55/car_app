@@ -238,10 +238,3 @@ export function decodeVin(raw: string): string | null {
 
 export const kmhToMph = (k: number) => k * 0.621371;
 export const cToF = (c: number) => (c * 9) / 5 + 32;
-
-/** Instant MPG for a gasoline engine from speed (km/h) and MAF (g/s). Stoichiometric 14.7:1, 6.17 lb/gal. */
-export function instantMpg(speedKmh: number, mafGs: number): number | null {
-  if (mafGs <= 0.5) return null;
-  if (speedKmh < 1) return 0;
-  return (7.718 * speedKmh) / mafGs;
-}

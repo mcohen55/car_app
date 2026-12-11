@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIDS, cleanLines, decodeMonitorStatus, decodePid, decodeVin, instantMpg } from './pids';
+import { PIDS, cleanLines, decodeMonitorStatus, decodePid, decodeVin } from './pids';
 import { bytesToCode, explainCode, parseDtcResponse } from './dtc';
 import { parseSupported } from './elm327';
 
@@ -83,10 +83,5 @@ describe('supported PIDs and MPG', () => {
     expect(s.has('0D')).toBe(true);
     expect(s.has('05')).toBe(true);
     expect(s.has('02')).toBe(false);
-  });
-  it('computes instant MPG', () => {
-    expect(instantMpg(100, 20)!).toBeCloseTo(38.59, 1);
-    expect(instantMpg(0, 5)).toBe(0);
-    expect(instantMpg(50, 0)).toBeNull();
   });
 });

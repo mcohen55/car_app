@@ -2,7 +2,8 @@ import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Elm327Ble, friendlyBleError, initElm, parseSupported, type ObdTransport } from '../lib/obd/elm327';
 import { DemoTransport } from '../lib/obd/simulator';
-import { EXTRA_PIDS, MAKER_PIDS, PIDS, SUPPORT_BASES, decodeMaker, decodePid, type MakerPidDef, decodeMonitorStatus, decodeVin, instantMpg, kmhToMph, type MonitorStatus, type PidDef, type PidKey } from '../lib/obd/pids';
+import { EXTRA_PIDS, MAKER_PIDS, PIDS, PID_BY_KEY, SUPPORT_BASES, decodeMaker, decodePid, type MakerPidDef, decodeMonitorStatus, decodeVin, kmhToMph, type MonitorStatus, type PidDef, type PidKey } from '../lib/obd/pids';
+import { engineLiters, fuelPlan, gallonsPerHour, mpgNow, type FuelPlan } from '../lib/obd/fuel';
 import { parseDtcResponse } from '../lib/obd/dtc';
 import { readFreezeFrame, type FreezeFrame } from '../lib/obd/freeze';
 import { readMisfires, type CylinderMisfire } from '../lib/obd/mode06';
@@ -39,6 +40,12 @@ interface ObdApi {
   vehicleId?: number;
   live: Live;
   instantMpg: number | null;
+  /** True when MPG is worked out from other sensors because the car doesn't send air flow or fuel rate. */
+  mpgEstimated: boolean;
+  /** Whether MPG can be shown for this car at all (null until connected). */
+  hasMpg: boolean | null;
+  /** Standard sensors this car says it has (two-character PIDs), plus maker sensors that answered. Empty until connected. */
+  available: Set<string>;
   trip?: TripState;
   odometer?: OdometerInfo;
   connect: (kind: 'ble' | 'demo', vehicleId: number) => Promise<void>;
@@ -88,9 +95,8 @@ async function readMaker(t: ObdTransport, def: MakerPidDef, header: string): Pro
 const sameAlerts = (a: ActiveAlert[], b: ActiveAlert[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.title === b[i].title);
 
 // Fast sensors every loop; the main slow ones rotate one per loop, and every other supported sensor rotates one per loop.
-const FAST: PidKey[] = ['rpm', 'speed', 'maf'];
+const FAST: PidKey[] = ['rpm', 'speed'];
 const SLOW: PidKey[] = ['coolant', 'throttle', 'load', 'fuelLevel', 'voltage', 'intakeTemp', 'oilTemp', 'map'];
-const GRAMS_PER_GALLON_GAS = 2798;
 
 export function ObdProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ConnStatus>('idle');
@@ -103,6 +109,10 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const [deviceName, setDeviceName] = useState<string>();
   const transport = useRef<ObdTransport | null>(null);
   const supported = useRef<Set<string>>(new Set());
+  /** Where fuel use comes from on this car (see lib/obd/fuel.ts). */
+  const fuel = useRef<FuelPlan | null>(null);
+  const [fuelInfo, setFuelInfo] = useState<{ plan: FuelPlan | null } | null>(null);
+  const [available, setAvailable] = useState<Set<string>>(new Set());
   /** Maker-specific sensors this car answered on connect, with the computer address that answered. */
   const maker = useRef<{ def: MakerPidDef; header: string }[]>([]);
   const polling = useRef(false);
@@ -217,9 +227,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     let savedMiles = 0;
     const watcher = new AlertWatcher();
     const sup = (d: PidDef) => supported.current.has(d.pid);
-    const fast = FAST.map((k) => PIDS[k]).filter(sup);
-    const slow = SLOW.map((k) => PIDS[k]).filter(sup);
-    const extra: PidDef[] = [...EXTRA_PIDS.filter(sup), ...maker.current.map((m) => m.def)];
+    // Whatever this car's fuel figure comes from is read every loop, so MPG keeps up.
+    const fuelKeys = fuel.current?.keys ?? [];
+    const fast = [...FAST, ...fuelKeys].map((k) => PID_BY_KEY[k]).filter((d, i, a) => d && sup(d) && a.indexOf(d) === i);
+    const slow = SLOW.map((k) => PIDS[k]).filter((d) => sup(d) && !fast.includes(d));
+    const extra: PidDef[] = [...EXTRA_PIDS.filter((d) => sup(d) && !fast.includes(d)), ...maker.current.map((m) => m.def)];
     const latest: Live = {};
     while (polling.current && transport.current) {
       if (busy.current) {
@@ -258,12 +270,11 @@ export function ObdProvider({ children }: { children: ReactNode }) {
       setLive((prev) => ({ ...prev, ...values }));
       if (t && dt < 10) {
         if (values.speed != null) t.miles += (kmhToMph(values.speed) * dt) / 3600;
-        if (values.maf != null) t.gallons += (values.maf * dt) / (14.7 * GRAMS_PER_GALLON_GAS);
+        const gph = gallonsPerHour(fuel.current, latest);
+        if (gph != null) t.gallons += (gph * dt) / 3600;
         if (values.rpm != null) t.maxRpm = Math.max(t.maxRpm, values.rpm);
-        if (values.speed != null && values.maf != null) {
-          const m = instantMpg(values.speed, values.maf);
-          if (m != null) logPoint(logRef.current, 'mpg', (Date.now() - t.startedAt) / 1000, Math.round(Math.min(m, 99) * 10) / 10);
-        }
+        const m = mpgNow(latest.speed, gph);
+        if (m != null) logPoint(logRef.current, 'mpg', (Date.now() - t.startedAt) / 1000, Math.round(m * 10) / 10);
         setTrip({ ...t });
         // Keep the car's mileage current every mile, so it's right even if the page is closed without disconnecting.
         if (!demoRef.current && vehicleRef.current && t.miles - savedMiles >= 1) {
@@ -296,6 +307,8 @@ export function ObdProvider({ children }: { children: ReactNode }) {
     setStatus('idle');
     setLive({});
     setAlerts([]);
+    setAvailable(new Set());
+    setFuelInfo(null);
   }, [saveTrip, vehicleId]);
 
   const connect = useCallback(
@@ -348,6 +361,8 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         setDeviceName(t.name);
         const v = await db.vehicles.get(vid);
         alertCfg.current = { ...DEFAULT_ALERTS, ...v?.alerts };
+        fuel.current = fuelPlan(supported.current, engineLiters(v?.engine));
+        setFuelInfo({ plan: fuel.current });
         // Maker-specific sensors: only on CAN cars (protocols 6–9), only for this make, and only if they answer.
         maker.current = [];
         if (/[6-9]$/.test(proto) && v) {
@@ -372,6 +387,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
           }
         }
         setOdometer({ start, source });
+        setAvailable(new Set([...supported.current, ...maker.current.map((m) => m.def.key)]));
         tripRef.current = { startedAt: Date.now(), miles: 0, gallons: 0, maxRpm: 0, startOdometer: start };
         setTrip({ ...tripRef.current });
         setStatus('connected');
@@ -441,7 +457,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => void transport.current?.disconnect(), []);
 
-  const mpg = live.speed != null && live.maf != null ? instantMpg(live.speed, live.maf) : null;
+  const mpg = mpgNow(live.speed, gallonsPerHour(fuelInfo?.plan ?? null, live));
 
   return (
     <Ctx.Provider
@@ -453,6 +469,9 @@ export function ObdProvider({ children }: { children: ReactNode }) {
         vehicleId,
         live,
         instantMpg: mpg,
+        mpgEstimated: !!fuelInfo?.plan?.estimated,
+        hasMpg: fuelInfo ? !!fuelInfo.plan : null,
+        available,
         trip,
         odometer,
         sensors,

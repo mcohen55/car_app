@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, SlidersHorizontal, Bluetooth, Fingerprint, Laptop, MapPin, PlayCircle, Power, Search, Smartphone } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, Bell, SlidersHorizontal, Bluetooth, Fingerprint, Info, Laptop, MapPin, PlayCircle, Power, Search, Smartphone } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useObd } from '../state/obd';
 import { useVehicles } from '../state/vehicle';
 import { bluetoothSupported } from '../lib/obd/elm327';
@@ -9,19 +10,86 @@ import { db } from '../db';
 import { Empty, Gauge, Modal, fmtMiles } from '../components/ui';
 import { DEFAULT_ALERTS, usReading, type AlertSettings } from '../lib/obd/alerts';
 import { fmtValue } from '../lib/carscanner';
+import { gaugeContext, type GaugeContext, type GaugeRange } from '../lib/obd/context';
+import { mpgHistory } from '../lib/drives';
 import type { Vehicle } from '../db';
 
 const isIos = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-function Tile({ label, value, unit, warn }: { label: string; value: string; unit?: string; warn?: boolean }) {
+/** Where a reading sits against its normal range: green zone, red zone, and a marker for now. */
+function RangeBar({ range, value }: { range: GaugeRange; value: number }) {
+  const pos = (x: number) => Math.max(0, Math.min(100, ((x - range.min) / (range.max - range.min)) * 100));
   return (
-    <div className="card stack" style={{ gap: 4 }}>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value" style={{ fontSize: 24, color: warn ? 'var(--bad)' : undefined }}>
-        {value}
-        {unit && <small>{unit}</small>}
-      </span>
+    <div className="range">
+      <div className="range-track" aria-hidden="true">
+        <i className="range-zone" style={{ left: `${pos(range.lo)}%`, width: `${pos(range.hi) - pos(range.lo)}%` }} />
+        {range.red != null && <i className="range-zone red" style={{ left: `${pos(range.red)}%`, right: 0 }} />}
+        <i className="range-mark" style={{ left: `${Math.max(2, Math.min(98, pos(value)))}%` }} />
+      </div>
+      <span className="range-cap">{range.caption}</span>
     </div>
+  );
+}
+
+const pillTone = (c: GaugeContext) => (c.tone === 'plain' ? '' : c.tone);
+
+interface TileInfo {
+  key: string;
+  label: string;
+  value: string;
+  unit: string;
+  /** The number behind value, in the unit shown. */
+  num: number | null;
+  est?: boolean;
+  ctx?: GaugeContext;
+}
+
+/** A small gauge. With context it shows a status word and a range bar, and opens an explanation when tapped. */
+function Tile({ t, onOpen }: { t: TileInfo; onOpen: () => void }) {
+  const { ctx } = t;
+  const body = (
+    <>
+      <span className="stat-label tile-label">{t.label}{ctx && <Info size={15} aria-hidden="true" />}</span>
+      <span className="stat-value" style={{ fontSize: 24, color: ctx?.tone === 'bad' ? 'var(--bad)' : undefined }}>
+        {t.value}
+        {t.unit && <small>{t.unit}</small>}
+        {t.est && t.num != null && <span className="est">est.</span>}
+      </span>
+      {ctx && t.num != null && (
+        <>
+          {ctx.word && <span className={`pill ${pillTone(ctx)}`}><span className="dot" />{ctx.word}</span>}
+          {ctx.range && <RangeBar range={ctx.range} value={t.num} />}
+        </>
+      )}
+    </>
+  );
+  return ctx && t.num != null ? (
+    <button type="button" className="card stack tile tap" onClick={onOpen} aria-label={`${t.label} ${t.value} ${t.unit}${ctx.word ? `, ${ctx.word}` : ''}. What this means`}>
+      {body}
+    </button>
+  ) : (
+    <div className="card stack tile">{body}</div>
+  );
+}
+
+/** What a gauge reading means, in plain English. */
+function GaugeSheet({ t, onClose }: { t: TileInfo; onClose: () => void }) {
+  const ctx = t.ctx!;
+  return (
+    <Modal title={t.label} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
+      <div className="card stack" style={{ gap: 6 }}>
+        <div className="row" style={{ gap: 10, alignItems: 'baseline' }}>
+          <span className="stat-value">{t.value}<small>{t.unit}</small>{t.est && <span className="est">est.</span>}</span>
+          {ctx.word && <span className={`pill ${pillTone(ctx)}`}><span className="dot" />{ctx.word}</span>}
+        </div>
+        {ctx.range && t.num != null && <RangeBar range={ctx.range} value={t.num} />}
+      </div>
+      <div className="card stack gauge-explain">
+        <div><h3>What it is</h3><p>{ctx.what}</p></div>
+        <div><h3>What yours means</h3><p>{ctx.means}</p></div>
+        <div><h3>When to worry</h3><p>{ctx.worry}</p></div>
+      </div>
+    </Modal>
   );
 }
 
@@ -78,7 +146,9 @@ function AllSensors() {
 /** The small gauges under the dials, and the names they show. "mpg" is worked out from speed and air flow. */
 const DEFAULT_TILES = ['mpg', 'throttle', 'load', 'voltage', 'fuelLevel', 'intakeTemp', 'oilTemp', 'maf'];
 const MAX_TILES = 8;
-const TILE_NAMES: Record<string, string> = { voltage: 'Battery', intakeTemp: 'Intake air', maf: 'Air flow', throttle: 'Throttle', fordTft: 'Transmission', map: 'Manifold pressure' };
+const TILE_NAMES: Record<string, string> = { voltage: 'Battery', intakeTemp: 'Intake air', maf: 'Air flow', throttle: 'Throttle', fordTft: 'Transmission', map: 'Manifold pressure', p07: 'Fuel trim', p09: 'Fuel trim, side 2', p46: 'Outside air', p43: 'Engine load (absolute)' };
+/** When the car doesn't send a picked gauge, show the first of these it does send instead. */
+const FILL_TILES = ['fordTft', 'p07', 'oilTemp', 'voltage', 'load', 'throttle', 'fuelLevel', 'intakeTemp', 'p46', 'map', 'p09'];
 
 /** Pick up to 8 gauges for this car, from the sensors it has. */
 function GaugePicker({ vehicle, current, onClose }: { vehicle: Vehicle; current: string[]; onClose: () => void }) {
@@ -183,18 +253,51 @@ export default function DashboardPage() {
   const [vinMsg, setVinMsg] = useState<string>();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [explain, setExplain] = useState<string>();
   const { live, trip, status } = obd;
+  const trips = useLiveQuery(() => (active ? db.trips.where('vehicleId').equals(active.id).toArray() : []), [active?.id]);
+  const usualMpg = useMemo(() => (trips ? mpgHistory(trips)?.usual : undefined), [trips]);
   const connected = status === 'connected';
   const canBle = bluetoothSupported();
 
   if (!active)
     return <div className="card"><Empty icon={<Bluetooth size={22} />} title="Add your car to start"><Link to="/welcome" className="btn primary">Add your car</Link></Empty></div>;
 
-  const tiles = active.tiles?.length ? active.tiles : DEFAULT_TILES;
+  const picked = active.tiles?.length ? active.tiles : DEFAULT_TILES;
+  // Once connected, leave out gauges this car doesn't send, and fill their places with ones it does.
+  const sends = (k: string) => (k === 'mpg' ? obd.hasMpg !== false : !!PID_BY_KEY[k] && (obd.available.has(PID_BY_KEY[k].pid) || obd.available.has(k)));
+  const tiles = connected && obd.available.size
+    ? (() => {
+        const kept = picked.filter(sends);
+        for (const k of FILL_TILES) if (kept.length < picked.length && !kept.includes(k) && sends(k)) kept.push(k);
+        return kept;
+      })()
+    : picked;
   const coolantF = live.coolant != null ? cToF(live.coolant) : null;
   const speedMph = live.speed != null ? kmhToMph(live.speed) : null;
   const est = trip ? trip.startOdometer + trip.miles : active.odometer;
   const fromCar = connected && obd.odometer && obd.odometer.source !== 'estimate';
+  const env = {
+    car: active.nickname || active.model,
+    rpm: live.rpm,
+    mph: speedMph,
+    outsideF: live.p46 != null ? cToF(live.p46) : null,
+    usualMpg,
+    mpgEstimated: obd.mpgEstimated,
+    alerts: active.alerts,
+  };
+  const tileInfo: TileInfo[] = tiles.flatMap((k): TileInfo[] => {
+    if (k === 'mpg') {
+      const v = obd.instantMpg;
+      return [{ key: k, label: 'Instant MPG', value: fmt(v, 1), unit: 'mpg', num: v, est: obd.mpgEstimated, ctx: v != null ? gaugeContext('mpg', v, env) : undefined }];
+    }
+    const d = PID_BY_KEY[k];
+    if (!d) return [];
+    const raw = live[k];
+    const r = raw == null ? null : usReading(d, raw);
+    return [{ key: k, label: TILE_NAMES[k] ?? d.label, value: r ? `${/^p0[6-9]$/.test(k) && r.value > 0 ? '+' : ''}${fmtValue(r.value, r.unit)}` : '—', unit: r?.unit === 'count' ? '' : r?.unit ?? '', num: r?.value ?? null, ctx: r ? gaugeContext(k, r.value, env) : undefined }];
+  });
+  const explaining = tileInfo.find((t) => t.key === explain && t.ctx);
 
   const readVin = async () => {
     const vin = await obd.readVin().catch(() => null);
@@ -248,14 +351,7 @@ export default function DashboardPage() {
         <button className="btn ghost sm" onClick={() => setPicking(true)}><SlidersHorizontal size={15} />Choose</button>
       </div>
       <div className="grid grid-4">
-        {tiles.map((k) => {
-          if (k === 'mpg') return <Tile key={k} label="Instant MPG" value={fmt(obd.instantMpg, 1)} unit="mpg" />;
-          const d = PID_BY_KEY[k];
-          if (!d) return null;
-          const raw = live[k];
-          const r = raw == null ? null : usReading(d, raw);
-          return <Tile key={k} label={TILE_NAMES[k] ?? d.label} value={r ? fmtValue(r.value, r.unit) : '—'} unit={r?.unit === 'count' ? '' : r?.unit ?? ''} warn={k === 'voltage' && raw != null && (raw < 12 || raw > 15)} />;
-        })}
+        {tileInfo.map((t) => <Tile key={t.key} t={t} onOpen={() => setExplain(t.key)} />)}
       </div>
 
       <div className="card">
@@ -284,7 +380,8 @@ export default function DashboardPage() {
       </div>
 
       <AllSensors />
-      {picking && <GaugePicker vehicle={active} current={tiles} onClose={() => setPicking(false)} />}
+      {picking && <GaugePicker vehicle={active} current={picked} onClose={() => setPicking(false)} />}
+      {explaining && <GaugeSheet t={explaining} onClose={() => setExplain(undefined)} />}
       {alertsOpen && <AlertSettingsModal vehicle={active} onClose={() => setAlertsOpen(false)} />}
     </>
   );
