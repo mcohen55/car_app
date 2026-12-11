@@ -7,7 +7,13 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 2.5.0 (December 11, 2026)
+
 - A code scan now shows every kind of trouble code, grouped: stored, pending, permanent, and codes from your Ford's other computers like ABS brakes and airbags. Tap any code to read it in plain English or see the technical details.
+
+## 2.4.1 (December 11, 2026)
+
+- **Drive matches the rest of the app**: the Drive screen now uses the same light look as Garage and Fix, with the speed, RPM and coolant dials together on one navy blue panel.
 
 ## 2.4.0 (December 8, 2026)
 

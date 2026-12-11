@@ -164,14 +164,14 @@ components:
 
 **Creative North Star: "The Daylight Garage, the Night Cluster"**
 
-WrenchRookie lives in two lights. At home it is a daylight garage: an Apple-clean grouped-grey ground, white rounded groups with hairline rows, a big illustrated car on a soft spotlight, and status as small coloured dots beside plain words. In the car, and on the signed-out pages that sell the car's own voice, it turns to the logo's navy and becomes an instrument cluster: light numerals, steel and gold sweep dials, lamps that glow. Both lights share one type family, one orange action and the logo's steel blue, so a driver moving from the driveway to the driver's seat never meets a different product.
+WrenchRookie lives in two lights. At home it is a daylight garage: an Apple-clean grouped-grey ground, white rounded groups with hairline rows, a big illustrated car on a soft spotlight, and status as small coloured dots beside plain words. In the car (the Drive screen's dial panel), and on the signed-out pages that sell the car's own voice, it turns to the logo's navy and becomes an instrument cluster: light numerals, steel and gold sweep dials, lamps that glow. Both lights share one type family, one orange action and the logo's steel blue, so a driver moving from the driveway to the driver's seat never meets a different product.
 
 Density is calm and glanceable: large numerals, 44 px and taller targets, one main action per screen. Depth comes from tone (grey ground, white groups, navy panels), not from shadows. The orange is rare on purpose; it is the "Rookie" in the wordmark and the one thing a screen wants you to press.
 
 **Key Characteristics:**
 - Grouped-grey ground (#f2f2f7) with borderless white groups and 0.5 px hairline rows.
 - One orange action per screen; links and secondary buttons in darkened steel.
-- Navy surfaces for the in-car dashboard (`.drive-mode`), the sign-in brand panel, the Pro plan and the landing page.
+- Navy surfaces for the Drive screen's dial panel (`.cluster`), the sign-in brand panel, the Pro plan and the landing page.
 - Status as small dots or numbered marks, always beside words.
 - Inter throughout, tight negative tracking on headings, tabular numerals on every reading.
 - Flat by default; shadows only for things floating over the page.
@@ -186,7 +186,7 @@ The palette is the logo's: navy tile, steel wrench, orange glasses, gold tassel,
 
 ### Secondary
 - **Logo Navy** (logo-navy): the brand tile. Active tab label, onboarding step bar and selected-field ring, account avatar, the sign-in brand panel, the privacy promise block, the Pro plan card, the ruler's "now" bar.
-- **Cluster Night** (cluster-night) with **Cluster Panel** (cluster-panel), **Navy Raised** (navy-raised) and **Cluster Line** (cluster-line): the night palette. `.drive-mode` on /dashboard redefines the neutral variables to these, and the landing page sits on cluster-night. Text on them is cluster-text and cluster-text-dim; links turn cluster-link.
+- **Cluster Night** (cluster-night) with **Cluster Panel** (cluster-panel), **Navy Raised** (navy-raised) and **Cluster Line** (cluster-line): the night palette. The Drive screen stays in the light app; only its three main dials sit on one navy panel (`.cluster`), which redefines the neutral variables locally with a brighter steel (#8fb0dc) for the arcs. The landing page sits on cluster-night; `.drive-mode` (full night palette) is now used only by the /preview design pages. Text on them is cluster-text and cluster-text-dim; links turn cluster-link.
 - **Steel** (steel): the logo outline. Data and secondary marks: gauge arcs, the RPM dial, ruler marks, MPG bars, row icons, onboarding goal icons, text selection tint. Never for small text on white.
 - **Steel Ink** (steel-ink): steel darkened to read as text. Links, secondary and ghost buttons, focus rings, selected chips and segments, count badges.
 
@@ -223,7 +223,7 @@ The palette is the logo's: navy tile, steel wrench, orange glasses, gold tassel,
 - **Body** (400, 16px, 1.45): everything readable. Row subtitles 13px in ink-dim; long landing copy held to 64ch.
 - **Label** (500, 13px): field labels, stat labels, ruler end labels. Table headers are the one uppercase use (12px, 600, 0.03em).
 - **Reading** (700, 28px, -0.02em, tabular): stat values; gauge values clamp(28px, 5vw, 44px) at 750; tile values 24px.
-- **Night Reading** (300, clamp(44px, 5.2vw, 76px), tabular): landing dial numerals. In `.drive-mode` stat and gauge values drop to 400.
+- **Night Reading** (300, clamp(44px, 5.2vw, 76px), tabular): landing dial numerals. On the Drive dial panel gauge values drop to 400.
 - **Code** (JetBrains Mono 700, 15px): trouble-code chips.
 
 ### Named Rules
@@ -307,7 +307,8 @@ The car's upcoming service laid along the miles ahead. A white 18px card titled 
 - **Do** put content in white 18px groups on the grouped-grey ground, split rows with 0.5px hairlines, and keep rows at least 48px tall.
 - **Do** pair every status colour with words, and use the bright system colours only as dots, marks and lamps.
 - **Do** use tabular numerals for readings, and light (300 to 400) numerals on navy.
-- **Do** switch to the navy night palette by redefining the neutral variables (`.drive-mode`), not by restyling components one by one.
+- **Do** put navy on a surface by redefining the neutral variables on that container (`.cluster`, `.drive-mode`), not by restyling components one by one.
+- **Don't** turn a whole app screen navy; Michael found the all-navy Drive screen looked like a different app (Dec 2026). Keep screens light and put the blue on one panel.
 - **Do** show upcoming service on the What's next ruler: numbered marks on the track, full names in the list below.
 - **Do** respect reduced motion: the dial sweep, card entrance and sheet rise all turn off.
 

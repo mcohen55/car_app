@@ -478,7 +478,18 @@ div.tile { cursor: default; }
 ::selection { background: color-mix(in srgb, var(--steel) 35%, transparent); }
 input, textarea { caret-color: var(--accent); }
 
-/* ---------- Drive mode: the in-car screen, in the logo's navy ---------- */
+/* ---------- Drive: the three main dials sit on one navy instrument panel; the rest of the screen is the normal light app ---------- */
+.cluster {
+  --bg-elev: transparent; --bg-elev-2: #33435a; --line: #33435a;
+  --text: #eef2f6; --text-dim: #a9b7c6; --steel: #8fb0dc;
+  background: var(--navy); color: var(--text); border-radius: var(--radius); padding: 8px; gap: 0 !important;
+}
+.cluster .card { background: transparent; border-radius: 0; }
+.cluster .card + .card { border-left: 0.5px solid var(--line); }
+.cluster .gauge-value { font-weight: 400; letter-spacing: -0.03em; }
+.cluster .stat-label { color: var(--text-dim); }
+
+/* ---------- Night palette: used by the /preview design pages ---------- */
 .drive-mode {
   --bg: #111a27; --bg-elev: #1a2638; --bg-elev-2: #24344a; --line: #2b3a50;
   --text: #eef2f6; --text-dim: #a9b7c6; --text-faint: #8193aa;
