@@ -237,7 +237,7 @@ export default function DashboardPage() {
       )}
       {vinMsg && <div className="banner"><Fingerprint size={18} color="var(--info)" /><div className="small">{vinMsg}</div></div>}
 
-      <div className="gauges">
+      <div className="gauges cluster">
         <Gauge label="Engine" value={live.rpm} max={7000} redFrom={6000} unit="rpm" />
         <Gauge label="Speed" value={speedMph} max={120} unit="mph" />
         <Gauge label="Coolant" value={coolantF} min={100} max={260} redFrom={230} unit="°F" />
