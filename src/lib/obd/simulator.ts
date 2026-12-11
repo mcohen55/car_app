@@ -10,6 +10,18 @@ export class DemoTransport implements ObdTransport {
   name = 'Demo car';
   private t0 = Date.now();
   private codes = ['0133', '0442']; // P0133 + P0442 (raw hex)
+  private header = '7DF';
+  /** Other computers' codes (UDS 19 02 replies), by address. Missing = that module doesn't answer. */
+  private static readonly MODULES: Record<string, string> = {
+    '760': '59020D' + '40401309', // ABS: C0040, circuit open, failing now
+    '737': '59020D' + '80501108', // Airbags: B0050, short to ground, stored
+    '726': '59020D',
+    '720': '59020D',
+    '730': '59020D',
+    '716': '59020D',
+    '7E1': '59020D',
+    '7D0': '59020D',
+  };
 
   /** Data bytes (hex) for a Mode 01 PID at time t, or null if this demo car doesn't have it. */
   private data(pid: string, t: number): string | null {
@@ -63,6 +75,7 @@ export class DemoTransport implements ObdTransport {
   async send(cmd: string): Promise<string> {
     await new Promise((r) => setTimeout(r, 25));
     const c = cmd.toUpperCase();
+    if (c.startsWith('ATSH')) this.header = c.slice(4);
     if (c.startsWith('AT')) return c === 'ATDPN' ? 'A6\r\r>' : 'OK\r\r>';
     const t = (Date.now() - this.t0) / 1000;
     const r = (body: string) => `${body}\r\r>`;
@@ -85,13 +98,19 @@ export class DemoTransport implements ObdTransport {
     }
     // Ford transmission temperature (Mode 22): warms a little behind the coolant.
     if (c === '221E1C') return r('621E1C' + hex(Math.min(88, 30 + t * 1.2) * 16, 2));
+    if (c.startsWith('1902')) {
+      const reply = DemoTransport.MODULES[this.header];
+      return r(reply ?? 'NO DATA');
+    }
     switch (c) {
       case '0101':
         return r('4101' + hex((this.codes.length ? 0x80 : 0) | this.codes.length) + '076500');
       case '03':
         return r('43' + hex(this.codes.length) + this.codes.join(''));
       case '07':
-        return r('4700');
+        return r(this.codes.length ? '47010171' : '4700');
+      case '0A':
+        return r(this.codes.length ? '4A010133' : '4A00');
       case '04':
         this.codes = [];
         return r('44');

@@ -107,6 +107,10 @@ export interface DtcScan extends Synced {
   date: string;
   stored: string[];
   pending: string[];
+  /** Permanent codes (OBD Mode 0A). Missing on scans from before the app read them. */
+  permanent?: string[];
+  /** Codes from the car's other computers (brakes, airbags, body…), when the app knows how to ask this car. */
+  moduleScan?: import('./lib/obd/modules').ModuleScan;
   milOn?: boolean;
   cleared?: boolean;
   /** Set for code reports imported from the Car Scanner app. */
