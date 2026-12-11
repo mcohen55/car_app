@@ -7,6 +7,8 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+- A code scan now shows every kind of trouble code, grouped: stored, pending, permanent, and codes from your Ford's other computers like ABS brakes and airbags. Tap any code to read it in plain English or see the technical details.
+
 ## 2.4.0 (December 8, 2026)
 
 - **Symptom check**: hear a rattle, feel a shake or smell something odd? Describe it on the Fix screen, tap through a few quick questions, and see the likely causes for your exact car, most likely first, with a check you can do yourself, the DIY difficulty, the cost and a link to the repair guide. It syncs to all your devices.
