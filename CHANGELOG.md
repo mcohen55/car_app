@@ -7,6 +7,11 @@ Write entries for a driver, not a programmer: say what you can now do, not how i
 
 _Changes on the test site that aren't in the real app yet. Add a line here in every pull request._
 
+## 2.6.0 (December 11, 2026)
+
+- **Gauges that explain themselves**: each small gauge on the Drive screen now says whether the reading is normal, warming up or worth watching, with a bar showing the normal range. Tap any gauge to read what it is, what your number means and when to worry.
+- **Instant MPG works on more cars**: cars that don't report air flow or fuel use, like the 2017 Explorer, now get an estimated MPG (marked "est.") and a drive average. Gauges your car doesn't send are swapped for ones it does.
+
 ## 2.5.0 (December 11, 2026)
 
 - A code scan now shows every kind of trouble code, grouped: stored, pending, permanent, and codes from your Ford's other computers like ABS brakes and airbags. Tap any code to read it in plain English or see the technical details.
