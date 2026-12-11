@@ -180,6 +180,24 @@ textarea.input { height: auto; padding: 10px 12px; min-height: 72px; resize: ver
 .stat-label { font-size: 13px; color: var(--text-dim); font-weight: 500; }
 .stat-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .stat-value small { font-size: 14px; color: var(--text-dim); font-weight: 600; margin-left: 4px; }
+/* Drive gauges: status word, normal-range bar, tap for what it means */
+.tile { gap: 4px; text-align: left; font: inherit; color: inherit; width: 100%; }
+button.tile.tap { cursor: pointer; transition: transform 0.12s ease; }
+button.tile.tap:active { transform: scale(0.98); }
+button.tile.tap:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.tile-label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.tile-label svg { color: var(--text-faint); flex: none; }
+.tile .pill { align-self: flex-start; margin-top: 2px; }
+.est { font-size: 11px; color: var(--text-faint); font-weight: 600; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.02em; }
+.range { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.range-track { position: relative; height: 8px; border-radius: 99px; background: var(--bg-elev-2); }
+.range-zone { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--dot-ok) 55%, #fff); }
+.range-zone.red { background: color-mix(in srgb, var(--dot-bad) 35%, #fff); }
+.range-mark { position: absolute; top: -4px; width: 4px; height: 16px; border-radius: 2px; background: var(--text); transform: translateX(-50%); box-shadow: 0 0 0 2px var(--bg-elev); }
+.range-cap { font-size: 11px; color: var(--text-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gauge-explain { gap: 14px; }
+.gauge-explain h3 { margin: 0 0 4px; font-size: 13px; color: var(--text-dim); font-weight: 600; }
+.gauge-explain p { margin: 0; line-height: 1.45; }
 
 .list { display: flex; flex-direction: column; }
 .list-item { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 0.5px solid var(--line); }
