@@ -9,6 +9,7 @@ import { readMisfires, type CylinderMisfire } from '../lib/obd/mode06';
 import { AlertWatcher, DEFAULT_ALERTS, beep, crossedLimits, type ActiveAlert, type AlertSettings } from '../lib/obd/alerts';
 import { logPoint, recordingFromLog, type RawLog } from '../lib/obd/record';
 import { readOdometer } from '../lib/obd/odometer';
+import { modulesFor, readModuleCodes, type ModuleScan } from '../lib/obd/modules';
 import { bumpOdometer, db, setOdometerFromCar, today } from '../db';
 
 export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -48,9 +49,20 @@ interface ObdApi {
   alerts: ActiveAlert[];
   /** Whether this drive is getting GPS positions. */
   gps: 'off' | 'on' | 'denied';
-  readCodes: () => Promise<{ stored: string[]; pending: string[]; monitors: MonitorStatus | null; freeze: FreezeFrame | null; misfires: CylinderMisfire[] }>;
+  readCodes: (onProgress?: (text: string) => void) => Promise<CodeScanResult>;
   clearCodes: () => Promise<void>;
   readVin: () => Promise<string | null>;
+}
+
+export interface CodeScanResult {
+  stored: string[];
+  pending: string[];
+  permanent: string[];
+  /** Codes from the car's other computers. Null when this car's module addresses aren't known. */
+  modules: ModuleScan | null;
+  monitors: MonitorStatus | null;
+  freeze: FreezeFrame | null;
+  misfires: CylinderMisfire[];
 }
 
 const Ctx = createContext<ObdApi | null>(null);
@@ -99,6 +111,8 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   const tripRef = useRef<TripState | undefined>(undefined);
   const demoRef = useRef(false);
   const vehicleRef = useRef<number | undefined>(undefined);
+  /** Whether the car talks CAN (protocols 6–9), which the module scan needs. */
+  const canBus = useRef(false);
   const logRef = useRef<RawLog>(new Map());
   const seen = useRef<Set<string>>(new Set());
   const [sensors, setSensors] = useState<PidDef[]>([]);
@@ -317,6 +331,7 @@ export function ObdProvider({ children }: { children: ReactNode }) {
           setError('The adapter disconnected.');
         };
         const proto = await initElm(t);
+        canBus.current = /[6-9]$/.test(proto);
         const sup = new Set<string>();
         for (const base of SUPPORT_BASES) {
           const cmd = '01' + base.toString(16).padStart(2, '0').toUpperCase();
@@ -387,18 +402,27 @@ export function ObdProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const readCodes = useCallback(
-    () =>
+    (onProgress?: (text: string) => void) =>
       withPause(async (t) => {
+        onProgress?.('Reading engine codes…');
         const stored = parseDtcResponse(await t.send('03', 8000), '43');
         const pending = parseDtcResponse(await t.send('07', 8000).catch(() => ''), '47');
+        // Permanent codes (Mode 0A): only on 2010+ cars; older ones answer NO DATA, which reads as none.
+        const permanent = parseDtcResponse(await t.send('0A', 8000).catch(() => ''), '4A');
         const monitors = decodeMonitorStatus(await t.send('0101').catch(() => ''));
         // The snapshot the car saved when a code set. Only worth the time when there is a stored code.
         const freeze = stored.length ? await readFreezeFrame(t, supported.current).catch(() => null) : null;
         // Misfire counts per cylinder, kept by the engine computer even when there's no code.
         const misfires = await readMisfires(t).catch(() => []);
+        // The car's other computers (brakes, airbags, body…), one at a time. CAN cars only.
+        const v = vehicleId ? await db.vehicles.get(vehicleId) : undefined;
+        const list = v && canBus.current ? modulesFor(v.make) : [];
+        const modules = list.length
+          ? await readModuleCodes(t, list, (i, n, name) => onProgress?.(name ? `Checking ${name.toLowerCase()} (${i + 1} of ${n})…` : 'Finishing…'))
+          : null;
         if (vehicleId && !demoRef.current)
-          await db.scans.add({ vehicleId, date: today(), stored, pending, milOn: monitors?.milOn, ...(freeze && { freezeFrame: freeze }), ...(misfires.length && { misfires }) } as never);
-        return { stored, pending, monitors, freeze, misfires };
+          await db.scans.add({ vehicleId, date: today(), stored, pending, permanent, milOn: monitors?.milOn, ...(modules && { moduleScan: modules }), ...(freeze && { freezeFrame: freeze }), ...(misfires.length && { misfires }) } as never);
+        return { stored, pending, permanent, modules, monitors, freeze, misfires };
       }),
     [withPause, vehicleId],
   );
