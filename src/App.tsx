@@ -131,7 +131,7 @@ function Shell() {
   if (FULL_BLEED.test(pathname)) return <Suspense fallback={null}><Routes><Route path="/preview/*" element={<PreviewRoutes />} /></Routes></Suspense>;
   // The Drive screen is read in the car, often at night: it switches the whole shell to the logo's navy.
   return (
-    <div className={`shell ${pathname === '/dashboard' ? 'drive-mode' : ''}`}>
+    <div className="shell">
       <aside className="sidebar">
         <Brand to="/" />
         <TabLinks className="nav-link" />
